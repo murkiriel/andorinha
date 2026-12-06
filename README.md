@@ -32,38 +32,38 @@ Em 2026-11-11:
 ### Baixar por estado
 
 <!-- downloads:start -->
-Geração **2026-11-29-da1f5544**: OpenStreetMap de 2026-11-29, Valhalla 3.9.1. Baixe sempre a base e os estados por onde vai rodar; confira o sha256 pelo [`catalogo.json`](catalogo.json).
+Geração **2026-12-06-c8c1c99f**: OpenStreetMap de 2026-12-05, Valhalla 3.9.1. Baixe sempre a base e os estados por onde vai rodar; confira o sha256 pelo [`catalogo.json`](catalogo.json).
 
 | Pacote | Arquivo | Tamanho |
 |---|---|---:|
-| **Base** (rodovias do Brasil, sempre necessária) | [andorinha-base.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-11-29-da1f5544/andorinha-base.tar.zst) | 52,8 MB |
-| Acre (AC) | [andorinha-AC.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-11-29-da1f5544/andorinha-AC.tar.zst) | 4,1 MB |
-| Alagoas (AL) | [andorinha-AL.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-11-29-da1f5544/andorinha-AL.tar.zst) | 20,8 MB |
-| Amapá (AP) | [andorinha-AP.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-11-29-da1f5544/andorinha-AP.tar.zst) | 2,1 MB |
-| Amazonas (AM) | [andorinha-AM.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-11-29-da1f5544/andorinha-AM.tar.zst) | 11,1 MB |
-| Bahia (BA) | [andorinha-BA.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-11-29-da1f5544/andorinha-BA.tar.zst) | 104,7 MB |
-| Ceará (CE) | [andorinha-CE.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-11-29-da1f5544/andorinha-CE.tar.zst) | 58,3 MB |
-| Distrito Federal (DF) | [andorinha-DF.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-11-29-da1f5544/andorinha-DF.tar.zst) | 17,1 MB |
-| Espírito Santo (ES) | [andorinha-ES.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-11-29-da1f5544/andorinha-ES.tar.zst) | 32,2 MB |
-| Goiás (GO) | [andorinha-GO.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-11-29-da1f5544/andorinha-GO.tar.zst) | 63,2 MB |
-| Maranhão (MA) | [andorinha-MA.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-11-29-da1f5544/andorinha-MA.tar.zst) | 36,8 MB |
-| Mato Grosso (MT) | [andorinha-MT.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-11-29-da1f5544/andorinha-MT.tar.zst) | 32,9 MB |
-| Mato Grosso do Sul (MS) | [andorinha-MS.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-11-29-da1f5544/andorinha-MS.tar.zst) | 25,2 MB |
-| Minas Gerais (MG) | [andorinha-MG.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-11-29-da1f5544/andorinha-MG.tar.zst) | 188,3 MB |
-| Pará (PA) | [andorinha-PA.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-11-29-da1f5544/andorinha-PA.tar.zst) | 33,6 MB |
-| Paraíba (PB) | [andorinha-PB.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-11-29-da1f5544/andorinha-PB.tar.zst) | 41,3 MB |
-| Paraná (PR) | [andorinha-PR.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-11-29-da1f5544/andorinha-PR.tar.zst) | 93,8 MB |
-| Pernambuco (PE) | [andorinha-PE.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-11-29-da1f5544/andorinha-PE.tar.zst) | 65,9 MB |
-| Piauí (PI) | [andorinha-PI.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-11-29-da1f5544/andorinha-PI.tar.zst) | 32,8 MB |
-| Rio Grande do Norte (RN) | [andorinha-RN.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-11-29-da1f5544/andorinha-RN.tar.zst) | 26,5 MB |
-| Rio Grande do Sul (RS) | [andorinha-RS.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-11-29-da1f5544/andorinha-RS.tar.zst) | 82,7 MB |
-| Rio de Janeiro (RJ) | [andorinha-RJ.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-11-29-da1f5544/andorinha-RJ.tar.zst) | 54,4 MB |
-| Rondônia (RO) | [andorinha-RO.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-11-29-da1f5544/andorinha-RO.tar.zst) | 10,0 MB |
-| Roraima (RR) | [andorinha-RR.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-11-29-da1f5544/andorinha-RR.tar.zst) | 3,9 MB |
-| Santa Catarina (SC) | [andorinha-SC.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-11-29-da1f5544/andorinha-SC.tar.zst) | 70,4 MB |
-| São Paulo (SP) | [andorinha-SP.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-11-29-da1f5544/andorinha-SP.tar.zst) | 197,9 MB |
-| Sergipe (SE) | [andorinha-SE.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-11-29-da1f5544/andorinha-SE.tar.zst) | 16,4 MB |
-| Tocantins (TO) | [andorinha-TO.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-11-29-da1f5544/andorinha-TO.tar.zst) | 18,9 MB |
+| **Base** (rodovias do Brasil, sempre necessária) | [andorinha-base.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-base.tar.zst) | 52,8 MB |
+| Acre (AC) | [andorinha-AC.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-AC.tar.zst) | 4,1 MB |
+| Alagoas (AL) | [andorinha-AL.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-AL.tar.zst) | 20,8 MB |
+| Amapá (AP) | [andorinha-AP.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-AP.tar.zst) | 2,1 MB |
+| Amazonas (AM) | [andorinha-AM.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-AM.tar.zst) | 11,1 MB |
+| Bahia (BA) | [andorinha-BA.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-BA.tar.zst) | 104,7 MB |
+| Ceará (CE) | [andorinha-CE.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-CE.tar.zst) | 58,4 MB |
+| Distrito Federal (DF) | [andorinha-DF.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-DF.tar.zst) | 17,1 MB |
+| Espírito Santo (ES) | [andorinha-ES.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-ES.tar.zst) | 32,2 MB |
+| Goiás (GO) | [andorinha-GO.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-GO.tar.zst) | 63,2 MB |
+| Maranhão (MA) | [andorinha-MA.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-MA.tar.zst) | 36,8 MB |
+| Mato Grosso (MT) | [andorinha-MT.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-MT.tar.zst) | 32,9 MB |
+| Mato Grosso do Sul (MS) | [andorinha-MS.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-MS.tar.zst) | 25,3 MB |
+| Minas Gerais (MG) | [andorinha-MG.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-MG.tar.zst) | 188,4 MB |
+| Pará (PA) | [andorinha-PA.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-PA.tar.zst) | 33,6 MB |
+| Paraíba (PB) | [andorinha-PB.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-PB.tar.zst) | 41,3 MB |
+| Paraná (PR) | [andorinha-PR.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-PR.tar.zst) | 93,9 MB |
+| Pernambuco (PE) | [andorinha-PE.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-PE.tar.zst) | 65,9 MB |
+| Piauí (PI) | [andorinha-PI.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-PI.tar.zst) | 32,8 MB |
+| Rio Grande do Norte (RN) | [andorinha-RN.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-RN.tar.zst) | 26,5 MB |
+| Rio Grande do Sul (RS) | [andorinha-RS.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-RS.tar.zst) | 82,7 MB |
+| Rio de Janeiro (RJ) | [andorinha-RJ.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-RJ.tar.zst) | 54,4 MB |
+| Rondônia (RO) | [andorinha-RO.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-RO.tar.zst) | 10,0 MB |
+| Roraima (RR) | [andorinha-RR.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-RR.tar.zst) | 3,9 MB |
+| Santa Catarina (SC) | [andorinha-SC.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-SC.tar.zst) | 70,4 MB |
+| São Paulo (SP) | [andorinha-SP.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-SP.tar.zst) | 198,0 MB |
+| Sergipe (SE) | [andorinha-SE.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-SE.tar.zst) | 16,4 MB |
+| Tocantins (TO) | [andorinha-TO.tar.zst](https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-TO.tar.zst) | 18,9 MB |
 <!-- downloads:end -->
 
 ### Usar

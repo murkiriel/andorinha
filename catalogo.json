@@ -1,19 +1,19 @@
 {
   "schema": 1,
-  "build_id": "2026-12-06-c8c1c99f",
-  "built_at": "2026-12-06T16:23:31Z",
+  "build_id": "2026-12-13-1e50f0a1",
+  "built_at": "2026-12-13T04:59:36Z",
   "valhalla_version": "3.9.1",
-  "generator_commit": "6cf8e5f",
+  "generator_commit": "bad4161",
   "required_config": {
     "loki.use_connectivity": false,
     "service_limits.motorcycle.max_distance": 5000000
   },
   "osm": {
-    "timestamp": "2026-12-05T00:52:58Z",
-    "md5": "c8c1c99ffdca0e883cb8030d75856d03",
+    "timestamp": "2026-12-11T00:48:34Z",
+    "md5": "1e50f0a13a3f9a4d31392d6887632052",
     "url": "https://download.openstreetmap.fr/extracts/south-america/brazil-latest.osm.pbf"
   },
-  "release_url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/",
+  "release_url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/",
   "attribution": "© colaboradores do OpenStreetMap (ODbL 1.0); limites das UFs e dos municípios: IBGE",
   "timezones": {
     "release": "2026d",
@@ -38,9 +38,9 @@
   },
   "base": {
     "file": "andorinha-base.tar.zst",
-    "sha256": "86a1559008308bcb7b2032e02d7af1c2f0d4fbb12eee3b41ab619fc31446fe7a",
+    "sha256": "a0eec00d30429d05c1fed7b06c23d5500e1b09f6f89a05a49919eeb733d8bfc7",
     "tiles": 65,
-    "bytes_tiles": 160684032,
+    "bytes_tiles": 160749704,
     "bbox": [
       -33.76,
       -74.0,
@@ -53,15 +53,15 @@
       6.0,
       -32.0
     ],
-    "bytes": 52847541
+    "bytes": 52861433
   },
   "states": {
     "AC": {
       "name": "Acre",
       "file": "andorinha-AC.tar.zst",
-      "sha256": "daf8f5d2a1dcbd439dbaa479c27f44ed8c011d0d7526476916b1f7ad0ff8dc4c",
+      "sha256": "dd6341872e81dacccf1dba59e8b2c05785f2636c09ef3e8d1b18449c68a5e08e",
       "tiles": 172,
-      "bytes_tiles": 11393152,
+      "bytes_tiles": 11393328,
       "bbox": [
         -11.15,
         -74.0,
@@ -74,14 +74,14 @@
         -7.0,
         -66.0
       ],
-      "bytes": 4145468
+      "bytes": 4143073
     },
     "AL": {
       "name": "Alagoas",
       "file": "andorinha-AL.tar.zst",
-      "sha256": "be624eb69aca52316288b26b044fa1e5ef60932f58b0671e366e3e8dd1ef8d99",
+      "sha256": "51afccaa5540babd992d1ce6dea131fa9a213e8405ae01869c0087958b511024",
       "tiles": 71,
-      "bytes_tiles": 59232800,
+      "bytes_tiles": 59253072,
       "bbox": [
         -10.5,
         -38.24,
@@ -94,14 +94,14 @@
         -8.0,
         -35.0
       ],
-      "bytes": 20804746
+      "bytes": 20811103
     },
     "AM": {
       "name": "Amazonas",
       "file": "andorinha-AM.tar.zst",
-      "sha256": "0db52beeeb25cb7faa7d1e56775f5d8d1d53962ef2f4066d6f2ad7b40d3dafb7",
+      "sha256": "f6f2bab77ff6647c26bf600345fd327b0870f19f4b0ec90c064ce8147753bb59",
       "tiles": 805,
-      "bytes_tiles": 33834192,
+      "bytes_tiles": 33842968,
       "bbox": [
         -9.82,
         -73.81,
@@ -114,14 +114,14 @@
         2.25,
         -56.0
       ],
-      "bytes": 11144398
+      "bytes": 11144893
     },
     "AP": {
       "name": "Amapá",
       "file": "andorinha-AP.tar.zst",
-      "sha256": "b6c1edbc89ad007653ae49aa2925802f0a9100ff195589faa663dfcf6723225b",
+      "sha256": "9593ad3c68ea3061a5c197e0252eb42814b2f67eba51d5791c1ee2acce536ceb",
       "tiles": 112,
-      "bytes_tiles": 6196176,
+      "bytes_tiles": 6198432,
       "bbox": [
         -1.24,
         -54.88,
@@ -134,14 +134,14 @@
         4.25,
         -49.75
       ],
-      "bytes": 2093533
+      "bytes": 2093728
     },
     "BA": {
       "name": "Bahia",
       "file": "andorinha-BA.tar.zst",
-      "sha256": "ff679359723fccd7ac688acabff2a390e5f012fe53f3d527a60e9b1ac3cbf1c9",
+      "sha256": "2739f35414ddd9ccd3482bf514d31c9d6ed3efd4c08bb91488fea0a69e7bc119",
       "tiles": 960,
-      "bytes_tiles": 283085976,
+      "bytes_tiles": 283236856,
       "bbox": [
         -18.34,
         -46.58,
@@ -154,14 +154,14 @@
         -8.0,
         -37.0
       ],
-      "bytes": 104707775
+      "bytes": 104752749
     },
     "CE": {
       "name": "Ceará",
       "file": "andorinha-CE.tar.zst",
-      "sha256": "bc5b2f193038f8d824b850a081edf6d663a0d59c9b5ec16cdb933a12b156d324",
+      "sha256": "a15f4b9548fe4c69448313646e3004b4b5e83d5fd25f022bc55f57e5747cc1d1",
       "tiles": 268,
-      "bytes_tiles": 164987408,
+      "bytes_tiles": 165180464,
       "bbox": [
         -7.86,
         -41.43,
@@ -174,14 +174,14 @@
         -2.0,
         -37.0
       ],
-      "bytes": 58374195
+      "bytes": 58435336
     },
     "DF": {
       "name": "Distrito Federal",
       "file": "andorinha-DF.tar.zst",
-      "sha256": "9e45d63dbcc6d1a0fdb273b19afaa6bf6d2997472de4519cc34dad945804a57d",
+      "sha256": "8d6d1694ae68fb94043e26ab1827674cdaa761198d8a57beaa45b86c5c911bff",
       "tiles": 23,
-      "bytes_tiles": 55769072,
+      "bytes_tiles": 55826480,
       "bbox": [
         -16.05,
         -48.29,
@@ -194,14 +194,14 @@
         -15.0,
         -47.0
       ],
-      "bytes": 17134508
+      "bytes": 17146808
     },
     "ES": {
       "name": "Espírito Santo",
       "file": "andorinha-ES.tar.zst",
-      "sha256": "0f9acc50b920512ee3ee5165e7924a3385b643a7f31148b7adea97cc90e1fa26",
+      "sha256": "79f536e34e264a971d0afd0db15099e0faff7aeba28b6d8f0ff3ee83d28b3057",
       "tiles": 108,
-      "bytes_tiles": 82774272,
+      "bytes_tiles": 82850992,
       "bbox": [
         -21.31,
         -41.88,
@@ -214,14 +214,14 @@
         -17.0,
         -29.25
       ],
-      "bytes": 32171610
+      "bytes": 32213105
     },
     "GO": {
       "name": "Goiás",
       "file": "andorinha-GO.tar.zst",
-      "sha256": "9b9bf64ca6e80b99f09ae3f4c17f886d7f576149e24625679dc434f0a49d0d1d",
+      "sha256": "2ffe91ab4dd86913e10a0135f80e46c28409dbdd01846fe245a2f65a7b5292cb",
       "tiles": 605,
-      "bytes_tiles": 190815440,
+      "bytes_tiles": 190916648,
       "bbox": [
         -19.5,
         -53.25,
@@ -234,14 +234,14 @@
         -12.0,
         -45.0
       ],
-      "bytes": 63210935
+      "bytes": 63245129
     },
     "MA": {
       "name": "Maranhão",
       "file": "andorinha-MA.tar.zst",
-      "sha256": "ef0dd7dd260b0103f9d59ab90c6ca3978bc80733ba8974ba4e880c1c952c6248",
+      "sha256": "3249ea6fd548a2e2182f9dd7ab66b27508d4a89be63adf27c31d742167e815fd",
       "tiles": 574,
-      "bytes_tiles": 103652920,
+      "bytes_tiles": 103666064,
       "bbox": [
         -10.26,
         -48.76,
@@ -254,14 +254,14 @@
         -1.0,
         -41.0
       ],
-      "bytes": 36781662
+      "bytes": 36779681
     },
     "MG": {
       "name": "Minas Gerais",
       "file": "andorinha-MG.tar.zst",
-      "sha256": "b6eb5fd758b96c209126c71a353aa69c5e50ab2998cf2ddfd191fc810bda183c",
+      "sha256": "ddd360613f359d49236d1806d814a89518f368cee44bbea9f92dda2cb56715a4",
       "tiles": 1006,
-      "bytes_tiles": 500985576,
+      "bytes_tiles": 501095632,
       "bbox": [
         -22.93,
         -51.05,
@@ -274,14 +274,14 @@
         -14.0,
         -39.0
       ],
-      "bytes": 188371346
+      "bytes": 188426014
     },
     "MS": {
       "name": "Mato Grosso do Sul",
       "file": "andorinha-MS.tar.zst",
-      "sha256": "30f964c30eb2e966585622c11fc12b2ffd70472b2e92977c6f90fcdeb35e949c",
+      "sha256": "0fb7fa184059cd923eb6a118633ea2bf0068e16d7b1a602d88708d9eff6c061a",
       "tiles": 634,
-      "bytes_tiles": 76556432,
+      "bytes_tiles": 76602568,
       "bbox": [
         -24.07,
         -58.17,
@@ -294,14 +294,14 @@
         -17.0,
         -50.0
       ],
-      "bytes": 25293392
+      "bytes": 25309343
     },
     "MT": {
       "name": "Mato Grosso",
       "file": "andorinha-MT.tar.zst",
-      "sha256": "6c9d4cf4f86380b095e8ab5ec67e51da4fc4fba0a1514a2314c1bfe441273a0a",
+      "sha256": "f31673d22317115d12e3b0306c8197c106fc15b2d6cffbc827546464b85aef84",
       "tiles": 1353,
-      "bytes_tiles": 95357000,
+      "bytes_tiles": 95415144,
       "bbox": [
         -18.05,
         -61.64,
@@ -314,14 +314,14 @@
         -7.25,
         -50.0
       ],
-      "bytes": 32917815
+      "bytes": 32942236
     },
     "PA": {
       "name": "Pará",
       "file": "andorinha-PA.tar.zst",
-      "sha256": "053668e11fcbb38e0fa217cd40d19cccc22f002c099d6bf5ce4c604236f75a3c",
+      "sha256": "232d390088c3b75fba713f077842e004eadca8ad06874a8d0a3c55a193d5506c",
       "tiles": 1225,
-      "bytes_tiles": 93726976,
+      "bytes_tiles": 93769528,
       "bbox": [
         -9.85,
         -58.9,
@@ -334,14 +334,14 @@
         2.5,
         -46.0
       ],
-      "bytes": 33588488
+      "bytes": 33602941
     },
     "PB": {
       "name": "Paraíba",
       "file": "andorinha-PB.tar.zst",
-      "sha256": "ac3e583b3062d81f1afae7e3b40012d917144bb92ee2a0256636d3273a1c464f",
+      "sha256": "2c11e9b389768b8ace2e114daff53ef370d8ee49e2bb3b543e6873d7e9bbd11f",
       "tiles": 136,
-      "bytes_tiles": 113513928,
+      "bytes_tiles": 113633864,
       "bbox": [
         -8.31,
         -38.77,
@@ -354,14 +354,14 @@
         -5.0,
         -34.0
       ],
-      "bytes": 41338534
+      "bytes": 41373899
     },
     "PE": {
       "name": "Pernambuco",
       "file": "andorinha-PE.tar.zst",
-      "sha256": "474a0a8ef2cf6b12f6f8d3e92d03a9ae29b22fb1e3056f57f46af375e179e824",
+      "sha256": "c8cbd13d0455b5aa9c97f108a34d24520f22e2ade9bed1e77ec1d7261c21b6b0",
       "tiles": 218,
-      "bytes_tiles": 185084608,
+      "bytes_tiles": 185154592,
       "bbox": [
         -9.49,
         -41.36,
@@ -374,14 +374,14 @@
         -3.0,
         -32.0
       ],
-      "bytes": 65908407
+      "bytes": 65929433
     },
     "PI": {
       "name": "Piauí",
       "file": "andorinha-PI.tar.zst",
-      "sha256": "a45d1ec4f4edfb87c20711acafa3e7fe2706ce486f3396c6edaa3f262833bfcb",
+      "sha256": "521bdd979c880a7eb279de6a559f83420c8bd54dc31da91d0c88515aa724b16b",
       "tiles": 450,
-      "bytes_tiles": 90139776,
+      "bytes_tiles": 90152080,
       "bbox": [
         -10.93,
         -46.03,
@@ -394,14 +394,14 @@
         -2.0,
         -40.0
       ],
-      "bytes": 32800583
+      "bytes": 32808335
     },
     "PR": {
       "name": "Paraná",
       "file": "andorinha-PR.tar.zst",
-      "sha256": "d5a089a988150e10cf57be3f0cb24342827e89a056aef2037668efe2ecae6de6",
+      "sha256": "8122c597b2fb87a3d042fcdd538e04248a05484434b37440c33619933ea729be",
       "tiles": 380,
-      "bytes_tiles": 272633544,
+      "bytes_tiles": 272703416,
       "bbox": [
         -26.72,
         -54.62,
@@ -414,14 +414,14 @@
         -22.0,
         -47.0
       ],
-      "bytes": 93873043
+      "bytes": 93905554
     },
     "RJ": {
       "name": "Rio de Janeiro",
       "file": "andorinha-RJ.tar.zst",
-      "sha256": "bed732be43407de0a04386e5f904c2f1f8a75e962416078adb0ab93f49732616",
+      "sha256": "d76410c355486980478410e369ca551979b434ad34be36441a35a5e337e1c067",
       "tiles": 117,
-      "bytes_tiles": 156581264,
+      "bytes_tiles": 156764816,
       "bbox": [
         -23.37,
         -44.89,
@@ -434,14 +434,14 @@
         -20.0,
         -40.0
       ],
-      "bytes": 54423967
+      "bytes": 54507876
     },
     "RN": {
       "name": "Rio Grande do Norte",
       "file": "andorinha-RN.tar.zst",
-      "sha256": "58f69d5bd8c80fe11f915af8721f6209f9e66ab75e575ed3165a90c77c6bc8b7",
+      "sha256": "84a822adc0b06b85a61a0a5fdc002bcaa12def7c7d35cc17759a836b83785a81",
       "tiles": 119,
-      "bytes_tiles": 76404568,
+      "bytes_tiles": 76462752,
       "bbox": [
         -6.99,
         -38.59,
@@ -454,14 +454,14 @@
         -4.0,
         -34.0
       ],
-      "bytes": 26517022
+      "bytes": 26534259
     },
     "RO": {
       "name": "Rondônia",
       "file": "andorinha-RO.tar.zst",
-      "sha256": "cae879c82c2c909ce4f53e39e09a7081fa62f412e4d8d7fdfd1b8434315bc39e",
+      "sha256": "40109bf4e1d6f5086e05aaac69c46de8be339fc60d1388db54967f295ba32e58",
       "tiles": 352,
-      "bytes_tiles": 28655360,
+      "bytes_tiles": 28662920,
       "bbox": [
         -13.7,
         -66.82,
@@ -474,14 +474,14 @@
         -7.0,
         -59.0
       ],
-      "bytes": 9978390
+      "bytes": 9982240
     },
     "RR": {
       "name": "Roraima",
       "file": "andorinha-RR.tar.zst",
-      "sha256": "06455b135d090eb4c4d8c556e6a7c6a590a8e893ba1c442140fa18fc5db4b1ce",
+      "sha256": "006340537fff54359642c26b831cafcbf21b25c11e71a75767224ad7261a959c",
       "tiles": 236,
-      "bytes_tiles": 11085688,
+      "bytes_tiles": 11086280,
       "bbox": [
         -1.59,
         -64.83,
@@ -494,14 +494,14 @@
         5.5,
         -59.0
       ],
-      "bytes": 3905808
+      "bytes": 3904188
     },
     "RS": {
       "name": "Rio Grande do Sul",
       "file": "andorinha-RS.tar.zst",
-      "sha256": "05b078ed22a4e4d9e4d73fb24b2cc52e8d7a559da0671931012d290878f1cf60",
+      "sha256": "1f81c0d9d3ecf108cbf14d8577e4dafc12d0dc5291ff28373059378f8763badf",
       "tiles": 538,
-      "bytes_tiles": 236168080,
+      "bytes_tiles": 236229688,
       "bbox": [
         -33.76,
         -57.65,
@@ -514,14 +514,14 @@
         -27.0,
         -49.0
       ],
-      "bytes": 82748003
+      "bytes": 82780229
     },
     "SC": {
       "name": "Santa Catarina",
       "file": "andorinha-SC.tar.zst",
-      "sha256": "e8e6f2df485300488a5d98d4ec0957c31f9babb4c00f4d15eca644ed5d5e7095",
+      "sha256": "134d0fa536ac1db3855ea1f46e766a8a6fd8611c45b19d12e2399a18c2cfffe5",
       "tiles": 223,
-      "bytes_tiles": 197221240,
+      "bytes_tiles": 197285760,
       "bbox": [
         -29.36,
         -53.84,
@@ -534,14 +534,14 @@
         -25.0,
         -48.0
       ],
-      "bytes": 70435192
+      "bytes": 70462887
     },
     "SE": {
       "name": "Sergipe",
       "file": "andorinha-SE.tar.zst",
-      "sha256": "971699a86c47f7299c222522f7a6568414e3be884d85ff0f82d5bb4c9a5e52d2",
+      "sha256": "c062b1c4e44bd432e607de02965f4ed7ec3fb7b362ea495d1c22cc2db4932ace",
       "tiles": 62,
-      "bytes_tiles": 45971416,
+      "bytes_tiles": 45980384,
       "bbox": [
         -11.57,
         -38.25,
@@ -554,14 +554,14 @@
         -9.0,
         -36.0
       ],
-      "bytes": 16424606
+      "bytes": 16429109
     },
     "SP": {
       "name": "São Paulo",
       "file": "andorinha-SP.tar.zst",
-      "sha256": "c68fea9dc37fd0ee6f62246c983a02bbf65fe67cc5fe01b7a05489c949099929",
+      "sha256": "7f79ad7a2b7c134c57350caec83b542d71241ad42ceb1ce8280640797226cd78",
       "tiles": 476,
-      "bytes_tiles": 594433776,
+      "bytes_tiles": 594544416,
       "bbox": [
         -25.31,
         -53.12,
@@ -574,14 +574,14 @@
         -19.0,
         -44.0
       ],
-      "bytes": 197981787
+      "bytes": 198028102
     },
     "TO": {
       "name": "Tocantins",
       "file": "andorinha-TO.tar.zst",
-      "sha256": "f7cce86a3db9d5c18e7629d80be1d7cca7003027aad239612fee88132c8081e8",
+      "sha256": "6a2c4a06fc7c8d6650866373d333efad287464c9721db2f144f96a9b4494fbc2",
       "tiles": 490,
-      "bytes_tiles": 51243208,
+      "bytes_tiles": 51250312,
       "bbox": [
         -13.47,
         -50.75,
@@ -594,7 +594,7 @@
         -5.0,
         -45.0
       ],
-      "bytes": 18905454
+      "bytes": 18908121
     }
   },
   "municipalities": {
@@ -608,14 +608,14 @@
     "weights": {
       "costing": "motorcycle",
       "use_tolls": 1.0,
-      "sha256": "b03061f2e154a483fc5e51b51b0dcbc16eba6fecfdfa3878dc38741c4da1c3d5",
+      "sha256": "b3ac7447eb9843a40a7ae18a8b392ac01363b76cdab5d9431f93137df29a5780",
       "count": 5565,
       "generations": [
         {
           "tiles_build_id": "2026-11-09-c17dff60",
           "valhalla_version": "3.9.1",
           "date": "2026-11-14",
-          "count": 4375
+          "count": 3780
         },
         {
           "tiles_build_id": "2026-11-22-709f550d",
@@ -628,6 +628,12 @@
           "valhalla_version": "3.9.1",
           "date": "2026-11-29",
           "count": 595
+        },
+        {
+          "tiles_build_id": "2026-12-06-c8c1c99f",
+          "valhalla_version": "3.9.1",
+          "date": "2026-12-06",
+          "count": 595
         }
       ],
       "same_generation": false
@@ -635,14 +641,14 @@
     "state_weights": {
       "costing": "motorcycle",
       "use_tolls": 1.0,
-      "sha256": "2657a57d9d612a41de7b41976b700bf9cee96788c87cf682b08f2e2eae145e5e",
+      "sha256": "bd99df70d20f87fe411f39fa46b8340de613072b68b762a827eb5279ec2d7a8f",
       "count": 27,
       "generations": [
         {
           "tiles_build_id": "2026-11-09-c17dff60",
           "valhalla_version": "3.9.1",
           "date": "2026-11-14",
-          "count": 25
+          "count": 24
         },
         {
           "tiles_build_id": "2026-11-22-709f550d",
@@ -654,6 +660,12 @@
           "tiles_build_id": "2026-11-29-da1f5544",
           "valhalla_version": "3.9.1",
           "date": "2026-11-29",
+          "count": 1
+        },
+        {
+          "tiles_build_id": "2026-12-06-c8c1c99f",
+          "valhalla_version": "3.9.1",
+          "date": "2026-12-06",
           "count": 1
         }
       ],
@@ -687,16 +699,16 @@
       },
       "AL": {
         "file": "andorinha-municipios-AL.geojson.zst",
-        "bytes": 13731,
-        "sha256": "c41e048332be8f15f1d955cf5ed30f1c48ae94c7ee752ce9a4217a780b9e422e",
+        "bytes": 13751,
+        "sha256": "2982ff8a80906cf312f1076d2b73251e655c23d7986e6c921b7e43f9383fe9f0",
         "bytes_unpacked": 91055,
         "municipalities": 102,
         "weights": 102,
         "generations": [
           {
-            "tiles_build_id": "2026-11-09-c17dff60",
+            "tiles_build_id": "2026-12-06-c8c1c99f",
             "valhalla_version": "3.9.1",
-            "date": "2026-11-14",
+            "date": "2026-12-06",
             "count": 102
           }
         ],
@@ -712,8 +724,8 @@
       },
       "AM": {
         "file": "andorinha-municipios-AM.geojson.zst",
-        "bytes": 115217,
-        "sha256": "a2eb7f1b71216c436e5e0b609d7a0d95fc11fd7ca8f92be4e0f4a875f97afbc6",
+        "bytes": 115063,
+        "sha256": "bf9aea97aa7ec4e49035efdb9cfdff569e222e4c1c1dc7281d3164f5e1a146f5",
         "bytes_unpacked": 620029,
         "municipalities": 62,
         "weights": 58,
@@ -727,11 +739,11 @@
         ],
         "same_generation": false,
         "state_weights": {
-          "use_highways": 0.6,
-          "use_trails": 0.4,
-          "tiles_build_id": "2026-11-09-c17dff60",
+          "use_highways": 0.5,
+          "use_trails": 0.3,
+          "tiles_build_id": "2026-12-06-c8c1c99f",
           "valhalla_version": "3.9.1",
-          "date": "2026-11-14",
+          "date": "2026-12-06",
           "same_generation": false
         }
       },
@@ -1018,16 +1030,16 @@
       },
       "PB": {
         "file": "andorinha-municipios-PB.geojson.zst",
-        "bytes": 34469,
-        "sha256": "713702e5883431f566900e80f7c07d61233716a9644b60d519f436158b45ab4d",
+        "bytes": 34503,
+        "sha256": "8998bc7ab31c3f3c6829008c1434e0d99f06a5dadf81926eb9842138d89d0a58",
         "bytes_unpacked": 222560,
         "municipalities": 223,
         "weights": 223,
         "generations": [
           {
-            "tiles_build_id": "2026-11-09-c17dff60",
+            "tiles_build_id": "2026-12-06-c8c1c99f",
             "valhalla_version": "3.9.1",
-            "date": "2026-11-14",
+            "date": "2026-12-06",
             "count": 223
           }
         ],
@@ -1043,23 +1055,23 @@
       },
       "PE": {
         "file": "andorinha-municipios-PE.geojson.zst",
-        "bytes": 36346,
-        "sha256": "f21a6dd972385d36855037636f7e11691e6c138a69ff72bd6522d4e84f587cb3",
+        "bytes": 36403,
+        "sha256": "8f737d0405664e75d59e167291092ba63f2ae34b8b00c9f0b28904c98117e99a",
         "bytes_unpacked": 225321,
         "municipalities": 185,
         "weights": 185,
         "generations": [
           {
-            "tiles_build_id": "2026-11-09-c17dff60",
-            "valhalla_version": "3.9.1",
-            "date": "2026-11-14",
-            "count": 184
-          },
-          {
             "tiles_build_id": "2026-11-22-709f550d",
             "valhalla_version": "3.9.1",
             "date": "2026-11-22",
             "count": 1
+          },
+          {
+            "tiles_build_id": "2026-12-06-c8c1c99f",
+            "valhalla_version": "3.9.1",
+            "date": "2026-12-06",
+            "count": 184
           }
         ],
         "same_generation": false,
@@ -1149,23 +1161,23 @@
       },
       "RN": {
         "file": "andorinha-municipios-RN.geojson.zst",
-        "bytes": 20693,
-        "sha256": "99de97fad78354209ad9f6c7ea9b16a7f833cfa9f61b212d7edc358e7b365169",
+        "bytes": 20686,
+        "sha256": "1d0d805f925aab935f52d3a278babebfe979285db7c73c0d3a3ffe9e37f43d9f",
         "bytes_unpacked": 138152,
         "municipalities": 167,
         "weights": 167,
         "generations": [
           {
-            "tiles_build_id": "2026-11-09-c17dff60",
-            "valhalla_version": "3.9.1",
-            "date": "2026-11-14",
-            "count": 48
-          },
-          {
             "tiles_build_id": "2026-11-29-da1f5544",
             "valhalla_version": "3.9.1",
             "date": "2026-11-29",
             "count": 119
+          },
+          {
+            "tiles_build_id": "2026-12-06-c8c1c99f",
+            "valhalla_version": "3.9.1",
+            "date": "2026-12-06",
+            "count": 48
           }
         ],
         "same_generation": false,
@@ -1280,9 +1292,9 @@
       },
       "SE": {
         "file": "andorinha-municipios-SE.geojson.zst",
-        "bytes": 12781,
-        "sha256": "8b33ed30ccfa95c16609ba3c1dc2dcc9c27b64672e8b3e37cc96c66c21825a63",
-        "bytes_unpacked": 83428,
+        "bytes": 12735,
+        "sha256": "7a0aa13abee8aa4e1d43e6152fab51bff2d1c15473feef653c62b4a53a94aedb",
+        "bytes_unpacked": 83527,
         "municipalities": 75,
         "weights": 75,
         "generations": [
@@ -1290,7 +1302,13 @@
             "tiles_build_id": "2026-11-09-c17dff60",
             "valhalla_version": "3.9.1",
             "date": "2026-11-14",
-            "count": 75
+            "count": 37
+          },
+          {
+            "tiles_build_id": "2026-12-06-c8c1c99f",
+            "valhalla_version": "3.9.1",
+            "date": "2026-12-06",
+            "count": 38
           }
         ],
         "same_generation": false,
@@ -1360,12 +1378,12 @@
     "version": 1,
     "min_reader_version": 1,
     "dataset": "andorinha",
-    "build_id": "2026-12-06-c8c1c99f",
-    "built_at": "2026-12-06T16:23:31Z",
-    "release_url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/",
+    "build_id": "2026-12-13-1e50f0a1",
+    "built_at": "2026-12-13T04:59:36Z",
+    "release_url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/",
     "generator": {
       "repository": "https://github.com/murkiriel/andorinha",
-      "commit": "6cf8e5f7a6eea23637491d78eab90606983d3ab0"
+      "commit": "bad416145203c9e11d8d3f9f895c01712355f5ea"
     },
     "license": {
       "data": "ODbL-1.0",
@@ -1377,18 +1395,18 @@
       "bbox_order": "lat_min,lon_min,lat_max,lon_max"
     },
     "osm_snapshot": {
-      "date": "2026-12-05T00:52:58Z",
-      "md5": "c8c1c99ffdca0e883cb8030d75856d03"
+      "date": "2026-12-11T00:48:34Z",
+      "md5": "1e50f0a13a3f9a4d31392d6887632052"
     },
     "sources": [
       {
         "id": "openstreetmap",
         "name": "OpenStreetMap (extrato do Brasil)",
         "url": "https://download.openstreetmap.fr/extracts/south-america/brazil-latest.osm.pbf",
-        "date": "2026-12-05T00:52:58Z",
+        "date": "2026-12-11T00:48:34Z",
         "license": "ODbL-1.0",
         "checksums": {
-          "md5": "c8c1c99ffdca0e883cb8030d75856d03"
+          "md5": "1e50f0a13a3f9a4d31392d6887632052"
         }
       },
       {
@@ -1427,10 +1445,10 @@
         "id": "pesos-moto-municipios",
         "name": "Pesos do perfil de moto por município (tabela publicada na release)",
         "url": null,
-        "date": "2026-11-29",
+        "date": "2026-12-06",
         "license": null,
         "checksums": {
-          "sha256": "b03061f2e154a483fc5e51b51b0dcbc16eba6fecfdfa3878dc38741c4da1c3d5"
+          "sha256": "b3ac7447eb9843a40a7ae18a8b392ac01363b76cdab5d9431f93137df29a5780"
         },
         "note": "a geração dos tiles de cada peso está em municipalities.weights.generations; a tabela é o arquivo pesos_moto_municipios.csv da release, nas gerações que o publicam"
       },
@@ -1438,10 +1456,10 @@
         "id": "pesos-moto-estados",
         "name": "Pesos do perfil de moto por estado (tabela publicada na release)",
         "url": null,
-        "date": "2026-11-29",
+        "date": "2026-12-06",
         "license": null,
         "checksums": {
-          "sha256": "2657a57d9d612a41de7b41976b700bf9cee96788c87cf682b08f2e2eae145e5e"
+          "sha256": "bd99df70d20f87fe411f39fa46b8340de613072b68b762a827eb5279ec2d7a8f"
         },
         "note": "a geração dos tiles de cada peso está em municipalities.state_weights.generations; a tabela é o arquivo pesos_moto_estados.csv da release, nas gerações que o publicam"
       }
@@ -1477,10 +1495,10 @@
         "id": "base",
         "kind": "base",
         "region": "BR",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-base.tar.zst",
-        "sha256": "86a1559008308bcb7b2032e02d7af1c2f0d4fbb12eee3b41ab619fc31446fe7a",
-        "bytes": 52847541,
-        "bytes_unpacked": 160684032,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-base.tar.zst",
+        "sha256": "a0eec00d30429d05c1fed7b06c23d5500e1b09f6f89a05a49919eeb733d8bfc7",
+        "bytes": 52861433,
+        "bytes_unpacked": 160749704,
         "media_type": "application/zstd",
         "unpack": [
           "zstd",
@@ -1500,10 +1518,10 @@
         "id": "AC",
         "kind": "uf",
         "region": "AC",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-AC.tar.zst",
-        "sha256": "daf8f5d2a1dcbd439dbaa479c27f44ed8c011d0d7526476916b1f7ad0ff8dc4c",
-        "bytes": 4145468,
-        "bytes_unpacked": 11393152,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-AC.tar.zst",
+        "sha256": "dd6341872e81dacccf1dba59e8b2c05785f2636c09ef3e8d1b18449c68a5e08e",
+        "bytes": 4143073,
+        "bytes_unpacked": 11393328,
         "media_type": "application/zstd",
         "unpack": [
           "zstd",
@@ -1525,10 +1543,10 @@
         "id": "AL",
         "kind": "uf",
         "region": "AL",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-AL.tar.zst",
-        "sha256": "be624eb69aca52316288b26b044fa1e5ef60932f58b0671e366e3e8dd1ef8d99",
-        "bytes": 20804746,
-        "bytes_unpacked": 59232800,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-AL.tar.zst",
+        "sha256": "51afccaa5540babd992d1ce6dea131fa9a213e8405ae01869c0087958b511024",
+        "bytes": 20811103,
+        "bytes_unpacked": 59253072,
         "media_type": "application/zstd",
         "unpack": [
           "zstd",
@@ -1550,10 +1568,10 @@
         "id": "AM",
         "kind": "uf",
         "region": "AM",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-AM.tar.zst",
-        "sha256": "0db52beeeb25cb7faa7d1e56775f5d8d1d53962ef2f4066d6f2ad7b40d3dafb7",
-        "bytes": 11144398,
-        "bytes_unpacked": 33834192,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-AM.tar.zst",
+        "sha256": "f6f2bab77ff6647c26bf600345fd327b0870f19f4b0ec90c064ce8147753bb59",
+        "bytes": 11144893,
+        "bytes_unpacked": 33842968,
         "media_type": "application/zstd",
         "unpack": [
           "zstd",
@@ -1575,10 +1593,10 @@
         "id": "AP",
         "kind": "uf",
         "region": "AP",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-AP.tar.zst",
-        "sha256": "b6c1edbc89ad007653ae49aa2925802f0a9100ff195589faa663dfcf6723225b",
-        "bytes": 2093533,
-        "bytes_unpacked": 6196176,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-AP.tar.zst",
+        "sha256": "9593ad3c68ea3061a5c197e0252eb42814b2f67eba51d5791c1ee2acce536ceb",
+        "bytes": 2093728,
+        "bytes_unpacked": 6198432,
         "media_type": "application/zstd",
         "unpack": [
           "zstd",
@@ -1600,10 +1618,10 @@
         "id": "BA",
         "kind": "uf",
         "region": "BA",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-BA.tar.zst",
-        "sha256": "ff679359723fccd7ac688acabff2a390e5f012fe53f3d527a60e9b1ac3cbf1c9",
-        "bytes": 104707775,
-        "bytes_unpacked": 283085976,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-BA.tar.zst",
+        "sha256": "2739f35414ddd9ccd3482bf514d31c9d6ed3efd4c08bb91488fea0a69e7bc119",
+        "bytes": 104752749,
+        "bytes_unpacked": 283236856,
         "media_type": "application/zstd",
         "unpack": [
           "zstd",
@@ -1625,10 +1643,10 @@
         "id": "CE",
         "kind": "uf",
         "region": "CE",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-CE.tar.zst",
-        "sha256": "bc5b2f193038f8d824b850a081edf6d663a0d59c9b5ec16cdb933a12b156d324",
-        "bytes": 58374195,
-        "bytes_unpacked": 164987408,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-CE.tar.zst",
+        "sha256": "a15f4b9548fe4c69448313646e3004b4b5e83d5fd25f022bc55f57e5747cc1d1",
+        "bytes": 58435336,
+        "bytes_unpacked": 165180464,
         "media_type": "application/zstd",
         "unpack": [
           "zstd",
@@ -1650,10 +1668,10 @@
         "id": "DF",
         "kind": "uf",
         "region": "DF",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-DF.tar.zst",
-        "sha256": "9e45d63dbcc6d1a0fdb273b19afaa6bf6d2997472de4519cc34dad945804a57d",
-        "bytes": 17134508,
-        "bytes_unpacked": 55769072,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-DF.tar.zst",
+        "sha256": "8d6d1694ae68fb94043e26ab1827674cdaa761198d8a57beaa45b86c5c911bff",
+        "bytes": 17146808,
+        "bytes_unpacked": 55826480,
         "media_type": "application/zstd",
         "unpack": [
           "zstd",
@@ -1675,10 +1693,10 @@
         "id": "ES",
         "kind": "uf",
         "region": "ES",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-ES.tar.zst",
-        "sha256": "0f9acc50b920512ee3ee5165e7924a3385b643a7f31148b7adea97cc90e1fa26",
-        "bytes": 32171610,
-        "bytes_unpacked": 82774272,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-ES.tar.zst",
+        "sha256": "79f536e34e264a971d0afd0db15099e0faff7aeba28b6d8f0ff3ee83d28b3057",
+        "bytes": 32213105,
+        "bytes_unpacked": 82850992,
         "media_type": "application/zstd",
         "unpack": [
           "zstd",
@@ -1700,10 +1718,10 @@
         "id": "GO",
         "kind": "uf",
         "region": "GO",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-GO.tar.zst",
-        "sha256": "9b9bf64ca6e80b99f09ae3f4c17f886d7f576149e24625679dc434f0a49d0d1d",
-        "bytes": 63210935,
-        "bytes_unpacked": 190815440,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-GO.tar.zst",
+        "sha256": "2ffe91ab4dd86913e10a0135f80e46c28409dbdd01846fe245a2f65a7b5292cb",
+        "bytes": 63245129,
+        "bytes_unpacked": 190916648,
         "media_type": "application/zstd",
         "unpack": [
           "zstd",
@@ -1725,10 +1743,10 @@
         "id": "MA",
         "kind": "uf",
         "region": "MA",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-MA.tar.zst",
-        "sha256": "ef0dd7dd260b0103f9d59ab90c6ca3978bc80733ba8974ba4e880c1c952c6248",
-        "bytes": 36781662,
-        "bytes_unpacked": 103652920,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-MA.tar.zst",
+        "sha256": "3249ea6fd548a2e2182f9dd7ab66b27508d4a89be63adf27c31d742167e815fd",
+        "bytes": 36779681,
+        "bytes_unpacked": 103666064,
         "media_type": "application/zstd",
         "unpack": [
           "zstd",
@@ -1750,10 +1768,10 @@
         "id": "MG",
         "kind": "uf",
         "region": "MG",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-MG.tar.zst",
-        "sha256": "b6eb5fd758b96c209126c71a353aa69c5e50ab2998cf2ddfd191fc810bda183c",
-        "bytes": 188371346,
-        "bytes_unpacked": 500985576,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-MG.tar.zst",
+        "sha256": "ddd360613f359d49236d1806d814a89518f368cee44bbea9f92dda2cb56715a4",
+        "bytes": 188426014,
+        "bytes_unpacked": 501095632,
         "media_type": "application/zstd",
         "unpack": [
           "zstd",
@@ -1775,10 +1793,10 @@
         "id": "MS",
         "kind": "uf",
         "region": "MS",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-MS.tar.zst",
-        "sha256": "30f964c30eb2e966585622c11fc12b2ffd70472b2e92977c6f90fcdeb35e949c",
-        "bytes": 25293392,
-        "bytes_unpacked": 76556432,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-MS.tar.zst",
+        "sha256": "0fb7fa184059cd923eb6a118633ea2bf0068e16d7b1a602d88708d9eff6c061a",
+        "bytes": 25309343,
+        "bytes_unpacked": 76602568,
         "media_type": "application/zstd",
         "unpack": [
           "zstd",
@@ -1800,10 +1818,10 @@
         "id": "MT",
         "kind": "uf",
         "region": "MT",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-MT.tar.zst",
-        "sha256": "6c9d4cf4f86380b095e8ab5ec67e51da4fc4fba0a1514a2314c1bfe441273a0a",
-        "bytes": 32917815,
-        "bytes_unpacked": 95357000,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-MT.tar.zst",
+        "sha256": "f31673d22317115d12e3b0306c8197c106fc15b2d6cffbc827546464b85aef84",
+        "bytes": 32942236,
+        "bytes_unpacked": 95415144,
         "media_type": "application/zstd",
         "unpack": [
           "zstd",
@@ -1825,10 +1843,10 @@
         "id": "PA",
         "kind": "uf",
         "region": "PA",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-PA.tar.zst",
-        "sha256": "053668e11fcbb38e0fa217cd40d19cccc22f002c099d6bf5ce4c604236f75a3c",
-        "bytes": 33588488,
-        "bytes_unpacked": 93726976,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-PA.tar.zst",
+        "sha256": "232d390088c3b75fba713f077842e004eadca8ad06874a8d0a3c55a193d5506c",
+        "bytes": 33602941,
+        "bytes_unpacked": 93769528,
         "media_type": "application/zstd",
         "unpack": [
           "zstd",
@@ -1850,10 +1868,10 @@
         "id": "PB",
         "kind": "uf",
         "region": "PB",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-PB.tar.zst",
-        "sha256": "ac3e583b3062d81f1afae7e3b40012d917144bb92ee2a0256636d3273a1c464f",
-        "bytes": 41338534,
-        "bytes_unpacked": 113513928,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-PB.tar.zst",
+        "sha256": "2c11e9b389768b8ace2e114daff53ef370d8ee49e2bb3b543e6873d7e9bbd11f",
+        "bytes": 41373899,
+        "bytes_unpacked": 113633864,
         "media_type": "application/zstd",
         "unpack": [
           "zstd",
@@ -1875,10 +1893,10 @@
         "id": "PE",
         "kind": "uf",
         "region": "PE",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-PE.tar.zst",
-        "sha256": "474a0a8ef2cf6b12f6f8d3e92d03a9ae29b22fb1e3056f57f46af375e179e824",
-        "bytes": 65908407,
-        "bytes_unpacked": 185084608,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-PE.tar.zst",
+        "sha256": "c8cbd13d0455b5aa9c97f108a34d24520f22e2ade9bed1e77ec1d7261c21b6b0",
+        "bytes": 65929433,
+        "bytes_unpacked": 185154592,
         "media_type": "application/zstd",
         "unpack": [
           "zstd",
@@ -1900,10 +1918,10 @@
         "id": "PI",
         "kind": "uf",
         "region": "PI",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-PI.tar.zst",
-        "sha256": "a45d1ec4f4edfb87c20711acafa3e7fe2706ce486f3396c6edaa3f262833bfcb",
-        "bytes": 32800583,
-        "bytes_unpacked": 90139776,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-PI.tar.zst",
+        "sha256": "521bdd979c880a7eb279de6a559f83420c8bd54dc31da91d0c88515aa724b16b",
+        "bytes": 32808335,
+        "bytes_unpacked": 90152080,
         "media_type": "application/zstd",
         "unpack": [
           "zstd",
@@ -1925,10 +1943,10 @@
         "id": "PR",
         "kind": "uf",
         "region": "PR",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-PR.tar.zst",
-        "sha256": "d5a089a988150e10cf57be3f0cb24342827e89a056aef2037668efe2ecae6de6",
-        "bytes": 93873043,
-        "bytes_unpacked": 272633544,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-PR.tar.zst",
+        "sha256": "8122c597b2fb87a3d042fcdd538e04248a05484434b37440c33619933ea729be",
+        "bytes": 93905554,
+        "bytes_unpacked": 272703416,
         "media_type": "application/zstd",
         "unpack": [
           "zstd",
@@ -1950,10 +1968,10 @@
         "id": "RJ",
         "kind": "uf",
         "region": "RJ",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-RJ.tar.zst",
-        "sha256": "bed732be43407de0a04386e5f904c2f1f8a75e962416078adb0ab93f49732616",
-        "bytes": 54423967,
-        "bytes_unpacked": 156581264,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-RJ.tar.zst",
+        "sha256": "d76410c355486980478410e369ca551979b434ad34be36441a35a5e337e1c067",
+        "bytes": 54507876,
+        "bytes_unpacked": 156764816,
         "media_type": "application/zstd",
         "unpack": [
           "zstd",
@@ -1975,10 +1993,10 @@
         "id": "RN",
         "kind": "uf",
         "region": "RN",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-RN.tar.zst",
-        "sha256": "58f69d5bd8c80fe11f915af8721f6209f9e66ab75e575ed3165a90c77c6bc8b7",
-        "bytes": 26517022,
-        "bytes_unpacked": 76404568,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-RN.tar.zst",
+        "sha256": "84a822adc0b06b85a61a0a5fdc002bcaa12def7c7d35cc17759a836b83785a81",
+        "bytes": 26534259,
+        "bytes_unpacked": 76462752,
         "media_type": "application/zstd",
         "unpack": [
           "zstd",
@@ -2000,10 +2018,10 @@
         "id": "RO",
         "kind": "uf",
         "region": "RO",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-RO.tar.zst",
-        "sha256": "cae879c82c2c909ce4f53e39e09a7081fa62f412e4d8d7fdfd1b8434315bc39e",
-        "bytes": 9978390,
-        "bytes_unpacked": 28655360,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-RO.tar.zst",
+        "sha256": "40109bf4e1d6f5086e05aaac69c46de8be339fc60d1388db54967f295ba32e58",
+        "bytes": 9982240,
+        "bytes_unpacked": 28662920,
         "media_type": "application/zstd",
         "unpack": [
           "zstd",
@@ -2025,10 +2043,10 @@
         "id": "RR",
         "kind": "uf",
         "region": "RR",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-RR.tar.zst",
-        "sha256": "06455b135d090eb4c4d8c556e6a7c6a590a8e893ba1c442140fa18fc5db4b1ce",
-        "bytes": 3905808,
-        "bytes_unpacked": 11085688,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-RR.tar.zst",
+        "sha256": "006340537fff54359642c26b831cafcbf21b25c11e71a75767224ad7261a959c",
+        "bytes": 3904188,
+        "bytes_unpacked": 11086280,
         "media_type": "application/zstd",
         "unpack": [
           "zstd",
@@ -2050,10 +2068,10 @@
         "id": "RS",
         "kind": "uf",
         "region": "RS",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-RS.tar.zst",
-        "sha256": "05b078ed22a4e4d9e4d73fb24b2cc52e8d7a559da0671931012d290878f1cf60",
-        "bytes": 82748003,
-        "bytes_unpacked": 236168080,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-RS.tar.zst",
+        "sha256": "1f81c0d9d3ecf108cbf14d8577e4dafc12d0dc5291ff28373059378f8763badf",
+        "bytes": 82780229,
+        "bytes_unpacked": 236229688,
         "media_type": "application/zstd",
         "unpack": [
           "zstd",
@@ -2075,10 +2093,10 @@
         "id": "SC",
         "kind": "uf",
         "region": "SC",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-SC.tar.zst",
-        "sha256": "e8e6f2df485300488a5d98d4ec0957c31f9babb4c00f4d15eca644ed5d5e7095",
-        "bytes": 70435192,
-        "bytes_unpacked": 197221240,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-SC.tar.zst",
+        "sha256": "134d0fa536ac1db3855ea1f46e766a8a6fd8611c45b19d12e2399a18c2cfffe5",
+        "bytes": 70462887,
+        "bytes_unpacked": 197285760,
         "media_type": "application/zstd",
         "unpack": [
           "zstd",
@@ -2100,10 +2118,10 @@
         "id": "SE",
         "kind": "uf",
         "region": "SE",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-SE.tar.zst",
-        "sha256": "971699a86c47f7299c222522f7a6568414e3be884d85ff0f82d5bb4c9a5e52d2",
-        "bytes": 16424606,
-        "bytes_unpacked": 45971416,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-SE.tar.zst",
+        "sha256": "c062b1c4e44bd432e607de02965f4ed7ec3fb7b362ea495d1c22cc2db4932ace",
+        "bytes": 16429109,
+        "bytes_unpacked": 45980384,
         "media_type": "application/zstd",
         "unpack": [
           "zstd",
@@ -2125,10 +2143,10 @@
         "id": "SP",
         "kind": "uf",
         "region": "SP",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-SP.tar.zst",
-        "sha256": "c68fea9dc37fd0ee6f62246c983a02bbf65fe67cc5fe01b7a05489c949099929",
-        "bytes": 197981787,
-        "bytes_unpacked": 594433776,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-SP.tar.zst",
+        "sha256": "7f79ad7a2b7c134c57350caec83b542d71241ad42ceb1ce8280640797226cd78",
+        "bytes": 198028102,
+        "bytes_unpacked": 594544416,
         "media_type": "application/zstd",
         "unpack": [
           "zstd",
@@ -2150,10 +2168,10 @@
         "id": "TO",
         "kind": "uf",
         "region": "TO",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-TO.tar.zst",
-        "sha256": "f7cce86a3db9d5c18e7629d80be1d7cca7003027aad239612fee88132c8081e8",
-        "bytes": 18905454,
-        "bytes_unpacked": 51243208,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-TO.tar.zst",
+        "sha256": "6a2c4a06fc7c8d6650866373d333efad287464c9721db2f144f96a9b4494fbc2",
+        "bytes": 18908121,
+        "bytes_unpacked": 51250312,
         "media_type": "application/zstd",
         "unpack": [
           "zstd",
@@ -2175,7 +2193,7 @@
         "id": "municipios-AC",
         "kind": "auxiliary",
         "region": "AC",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-municipios-AC.geojson.zst",
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-municipios-AC.geojson.zst",
         "sha256": "de55a70792499953bce2bd52e24885df1c454e95e50e13bd8a0f97420fe22ab6",
         "bytes": 17205,
         "bytes_unpacked": 96663,
@@ -2224,9 +2242,9 @@
         "id": "municipios-AL",
         "kind": "auxiliary",
         "region": "AL",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-municipios-AL.geojson.zst",
-        "sha256": "c41e048332be8f15f1d955cf5ed30f1c48ae94c7ee752ce9a4217a780b9e422e",
-        "bytes": 13731,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-municipios-AL.geojson.zst",
+        "sha256": "2982ff8a80906cf312f1076d2b73251e655c23d7986e6c921b7e43f9383fe9f0",
+        "bytes": 13751,
         "bytes_unpacked": 91055,
         "media_type": "application/zstd",
         "unpack": [
@@ -2250,9 +2268,9 @@
           "use_tolls": 1.0,
           "generations": [
             {
-              "tiles_build_id": "2026-11-09-c17dff60",
+              "tiles_build_id": "2026-12-06-c8c1c99f",
               "valhalla_version": "3.9.1",
-              "date": "2026-11-14",
+              "date": "2026-12-06",
               "count": 102
             }
           ],
@@ -2273,9 +2291,9 @@
         "id": "municipios-AM",
         "kind": "auxiliary",
         "region": "AM",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-municipios-AM.geojson.zst",
-        "sha256": "a2eb7f1b71216c436e5e0b609d7a0d95fc11fd7ca8f92be4e0f4a875f97afbc6",
-        "bytes": 115217,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-municipios-AM.geojson.zst",
+        "sha256": "bf9aea97aa7ec4e49035efdb9cfdff569e222e4c1c1dc7281d3164f5e1a146f5",
+        "bytes": 115063,
         "bytes_unpacked": 620029,
         "media_type": "application/zstd",
         "unpack": [
@@ -2310,11 +2328,11 @@
         "state_weights": {
           "costing": "motorcycle",
           "use_tolls": 1.0,
-          "use_highways": 0.6,
-          "use_trails": 0.4,
-          "tiles_build_id": "2026-11-09-c17dff60",
+          "use_highways": 0.5,
+          "use_trails": 0.3,
+          "tiles_build_id": "2026-12-06-c8c1c99f",
           "valhalla_version": "3.9.1",
-          "date": "2026-11-14",
+          "date": "2026-12-06",
           "same_generation": false
         }
       },
@@ -2322,7 +2340,7 @@
         "id": "municipios-AP",
         "kind": "auxiliary",
         "region": "AP",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-municipios-AP.geojson.zst",
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-municipios-AP.geojson.zst",
         "sha256": "4d5ef863ea0e865df77dda4d1595a483412a8a753246ca87f448adb6c2c8a5ff",
         "bytes": 22332,
         "bytes_unpacked": 113451,
@@ -2371,7 +2389,7 @@
         "id": "municipios-BA",
         "kind": "auxiliary",
         "region": "BA",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-municipios-BA.geojson.zst",
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-municipios-BA.geojson.zst",
         "sha256": "bc2a6fb52ba61b86e2eb1b5db3a5c8af6e6736246f3f0ce783db29187665a41c",
         "bytes": 138706,
         "bytes_unpacked": 845252,
@@ -2420,7 +2438,7 @@
         "id": "municipios-CE",
         "kind": "auxiliary",
         "region": "CE",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-municipios-CE.geojson.zst",
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-municipios-CE.geojson.zst",
         "sha256": "305d780c0de192698d736913da1d20dbc4beaa54d9a8fb5da0ade611d69c13eb",
         "bytes": 50682,
         "bytes_unpacked": 304240,
@@ -2469,7 +2487,7 @@
         "id": "municipios-DF",
         "kind": "auxiliary",
         "region": "DF",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-municipios-DF.geojson.zst",
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-municipios-DF.geojson.zst",
         "sha256": "ef4437410dff0efdcfa2e13c8c2861b18e2388bfe0281bb60eefd3657d3b9a61",
         "bytes": 809,
         "bytes_unpacked": 2849,
@@ -2518,7 +2536,7 @@
         "id": "municipios-ES",
         "kind": "auxiliary",
         "region": "ES",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-municipios-ES.geojson.zst",
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-municipios-ES.geojson.zst",
         "sha256": "8ce5aaf0b881743c91104b235d92a1428eb54dec3a1fb76c1409648698bb9204",
         "bytes": 23888,
         "bytes_unpacked": 149769,
@@ -2567,7 +2585,7 @@
         "id": "municipios-GO",
         "kind": "auxiliary",
         "region": "GO",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-municipios-GO.geojson.zst",
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-municipios-GO.geojson.zst",
         "sha256": "31052d7fb84501eaedbba98427a5c848f2b0030381e4ff097c9891bd654e75dc",
         "bytes": 116154,
         "bytes_unpacked": 697612,
@@ -2616,7 +2634,7 @@
         "id": "municipios-MA",
         "kind": "auxiliary",
         "region": "MA",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-municipios-MA.geojson.zst",
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-municipios-MA.geojson.zst",
         "sha256": "53736eaee9725b02a9d09619a474832e7f260ab781c874d7dbad75dae0c3ba6c",
         "bytes": 76013,
         "bytes_unpacked": 440634,
@@ -2671,7 +2689,7 @@
         "id": "municipios-MG",
         "kind": "auxiliary",
         "region": "MG",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-municipios-MG.geojson.zst",
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-municipios-MG.geojson.zst",
         "sha256": "8ca2ed66b67d9a1c0d61dc943e789af77cc7d452ead491191439ece83b0ea3a1",
         "bytes": 284670,
         "bytes_unpacked": 1762745,
@@ -2720,7 +2738,7 @@
         "id": "municipios-MS",
         "kind": "auxiliary",
         "region": "MS",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-municipios-MS.geojson.zst",
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-municipios-MS.geojson.zst",
         "sha256": "1845699a047138c047b2bb29188c48ee60b2a8c5c6b90f9fb160316b2f15fde9",
         "bytes": 59980,
         "bytes_unpacked": 349213,
@@ -2769,7 +2787,7 @@
         "id": "municipios-MT",
         "kind": "auxiliary",
         "region": "MT",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-municipios-MT.geojson.zst",
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-municipios-MT.geojson.zst",
         "sha256": "2e5e824b3302182aae061e2e247dc6781d0ad2218273d7b37087d421b516628b",
         "bytes": 135104,
         "bytes_unpacked": 789461,
@@ -2818,7 +2836,7 @@
         "id": "municipios-PA",
         "kind": "auxiliary",
         "region": "PA",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-municipios-PA.geojson.zst",
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-municipios-PA.geojson.zst",
         "sha256": "eac70604bbf0eb720a902eea71f132db48bdbc5a74111798d0552c2baef9d188",
         "bytes": 125596,
         "bytes_unpacked": 700801,
@@ -2867,9 +2885,9 @@
         "id": "municipios-PB",
         "kind": "auxiliary",
         "region": "PB",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-municipios-PB.geojson.zst",
-        "sha256": "713702e5883431f566900e80f7c07d61233716a9644b60d519f436158b45ab4d",
-        "bytes": 34469,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-municipios-PB.geojson.zst",
+        "sha256": "8998bc7ab31c3f3c6829008c1434e0d99f06a5dadf81926eb9842138d89d0a58",
+        "bytes": 34503,
         "bytes_unpacked": 222560,
         "media_type": "application/zstd",
         "unpack": [
@@ -2893,9 +2911,9 @@
           "use_tolls": 1.0,
           "generations": [
             {
-              "tiles_build_id": "2026-11-09-c17dff60",
+              "tiles_build_id": "2026-12-06-c8c1c99f",
               "valhalla_version": "3.9.1",
-              "date": "2026-11-14",
+              "date": "2026-12-06",
               "count": 223
             }
           ],
@@ -2916,9 +2934,9 @@
         "id": "municipios-PE",
         "kind": "auxiliary",
         "region": "PE",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-municipios-PE.geojson.zst",
-        "sha256": "f21a6dd972385d36855037636f7e11691e6c138a69ff72bd6522d4e84f587cb3",
-        "bytes": 36346,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-municipios-PE.geojson.zst",
+        "sha256": "8f737d0405664e75d59e167291092ba63f2ae34b8b00c9f0b28904c98117e99a",
+        "bytes": 36403,
         "bytes_unpacked": 225321,
         "media_type": "application/zstd",
         "unpack": [
@@ -2942,16 +2960,16 @@
           "use_tolls": 1.0,
           "generations": [
             {
-              "tiles_build_id": "2026-11-09-c17dff60",
-              "valhalla_version": "3.9.1",
-              "date": "2026-11-14",
-              "count": 184
-            },
-            {
               "tiles_build_id": "2026-11-22-709f550d",
               "valhalla_version": "3.9.1",
               "date": "2026-11-22",
               "count": 1
+            },
+            {
+              "tiles_build_id": "2026-12-06-c8c1c99f",
+              "valhalla_version": "3.9.1",
+              "date": "2026-12-06",
+              "count": 184
             }
           ],
           "same_generation": false
@@ -2971,7 +2989,7 @@
         "id": "municipios-PI",
         "kind": "auxiliary",
         "region": "PI",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-municipios-PI.geojson.zst",
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-municipios-PI.geojson.zst",
         "sha256": "a4b9b119f3aa15163d2b394dbf04e01cc699538923f5e9adf8a0874419b1fd44",
         "bytes": 46945,
         "bytes_unpacked": 285616,
@@ -3020,7 +3038,7 @@
         "id": "municipios-PR",
         "kind": "auxiliary",
         "region": "PR",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-municipios-PR.geojson.zst",
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-municipios-PR.geojson.zst",
         "sha256": "1f34fb81c7cceaed6e3d24a7d5b50e3f39520d58edf12d91f560145f1d44c79f",
         "bytes": 113494,
         "bytes_unpacked": 710626,
@@ -3069,7 +3087,7 @@
         "id": "municipios-RJ",
         "kind": "auxiliary",
         "region": "RJ",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-municipios-RJ.geojson.zst",
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-municipios-RJ.geojson.zst",
         "sha256": "0b4a0ec341677ce2dbbd7a00b7d3a39d13f7957867cf83bad7097de59789d89c",
         "bytes": 24067,
         "bytes_unpacked": 150735,
@@ -3118,9 +3136,9 @@
         "id": "municipios-RN",
         "kind": "auxiliary",
         "region": "RN",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-municipios-RN.geojson.zst",
-        "sha256": "99de97fad78354209ad9f6c7ea9b16a7f833cfa9f61b212d7edc358e7b365169",
-        "bytes": 20693,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-municipios-RN.geojson.zst",
+        "sha256": "1d0d805f925aab935f52d3a278babebfe979285db7c73c0d3a3ffe9e37f43d9f",
+        "bytes": 20686,
         "bytes_unpacked": 138152,
         "media_type": "application/zstd",
         "unpack": [
@@ -3144,16 +3162,16 @@
           "use_tolls": 1.0,
           "generations": [
             {
-              "tiles_build_id": "2026-11-09-c17dff60",
-              "valhalla_version": "3.9.1",
-              "date": "2026-11-14",
-              "count": 48
-            },
-            {
               "tiles_build_id": "2026-11-29-da1f5544",
               "valhalla_version": "3.9.1",
               "date": "2026-11-29",
               "count": 119
+            },
+            {
+              "tiles_build_id": "2026-12-06-c8c1c99f",
+              "valhalla_version": "3.9.1",
+              "date": "2026-12-06",
+              "count": 48
             }
           ],
           "same_generation": false
@@ -3173,7 +3191,7 @@
         "id": "municipios-RO",
         "kind": "auxiliary",
         "region": "RO",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-municipios-RO.geojson.zst",
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-municipios-RO.geojson.zst",
         "sha256": "f2442b70eeb45aed932a194fb6691fd97aad69ca0b0c4aa7a6bb9b08e42138ee",
         "bytes": 37248,
         "bytes_unpacked": 217299,
@@ -3222,7 +3240,7 @@
         "id": "municipios-RR",
         "kind": "auxiliary",
         "region": "RR",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-municipios-RR.geojson.zst",
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-municipios-RR.geojson.zst",
         "sha256": "233d75d67f41316db8e39b15a0609dec527b106d5f0a727acb2ec75d4262532d",
         "bytes": 23754,
         "bytes_unpacked": 121900,
@@ -3271,7 +3289,7 @@
         "id": "municipios-RS",
         "kind": "auxiliary",
         "region": "RS",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-municipios-RS.geojson.zst",
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-municipios-RS.geojson.zst",
         "sha256": "aed07753878168f2916f01db178c7d748ab372010744ed77061f02e3ed0cb734",
         "bytes": 136690,
         "bytes_unpacked": 861636,
@@ -3320,7 +3338,7 @@
         "id": "municipios-SC",
         "kind": "auxiliary",
         "region": "SC",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-municipios-SC.geojson.zst",
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-municipios-SC.geojson.zst",
         "sha256": "4ca8277c898e417fbe2119fb1cabede5f8ec46660458a4f35c1e690ec161c2b7",
         "bytes": 69474,
         "bytes_unpacked": 446135,
@@ -3369,10 +3387,10 @@
         "id": "municipios-SE",
         "kind": "auxiliary",
         "region": "SE",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-municipios-SE.geojson.zst",
-        "sha256": "8b33ed30ccfa95c16609ba3c1dc2dcc9c27b64672e8b3e37cc96c66c21825a63",
-        "bytes": 12781,
-        "bytes_unpacked": 83428,
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-municipios-SE.geojson.zst",
+        "sha256": "7a0aa13abee8aa4e1d43e6152fab51bff2d1c15473feef653c62b4a53a94aedb",
+        "bytes": 12735,
+        "bytes_unpacked": 83527,
         "media_type": "application/zstd",
         "unpack": [
           "zstd"
@@ -3398,7 +3416,13 @@
               "tiles_build_id": "2026-11-09-c17dff60",
               "valhalla_version": "3.9.1",
               "date": "2026-11-14",
-              "count": 75
+              "count": 37
+            },
+            {
+              "tiles_build_id": "2026-12-06-c8c1c99f",
+              "valhalla_version": "3.9.1",
+              "date": "2026-12-06",
+              "count": 38
             }
           ],
           "same_generation": false
@@ -3418,7 +3442,7 @@
         "id": "municipios-SP",
         "kind": "auxiliary",
         "region": "SP",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-municipios-SP.geojson.zst",
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-municipios-SP.geojson.zst",
         "sha256": "6290ac093615a8880a528a6ebd352b3588a22e8b2dbb9bc38d7e7d1f75074066",
         "bytes": 157879,
         "bytes_unpacked": 998640,
@@ -3467,7 +3491,7 @@
         "id": "municipios-TO",
         "kind": "auxiliary",
         "region": "TO",
-        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-06-c8c1c99f/andorinha-municipios-TO.geojson.zst",
+        "url": "https://github.com/murkiriel/andorinha/releases/download/2026-12-13-1e50f0a1/andorinha-municipios-TO.geojson.zst",
         "sha256": "e62650c31b18e416de0ec1b9546cc1a990d835933c7d12aaccdaeaf0cd14fc4d",
         "bytes": 74116,
         "bytes_unpacked": 430986,

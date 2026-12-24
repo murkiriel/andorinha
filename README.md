@@ -16,14 +16,12 @@ resultado.
 
 ## Situação
 
-Em 2026-11-11:
-
 | Item | Como está |
 |---|---|
-| Geração publicada | `2026-11-09-c17dff60`: OpenStreetMap de 2026-11-09, Valhalla 3.9.1. A mais recente está sempre em [Baixar e usar](#baixar-e-usar) e no `built_at` do [`catalogo.json`](catalogo.json) |
-| Próxima geração | Domingo, 2026-11-15: uma por semana ([Geração e reprodutibilidade](#geração-e-reprodutibilidade)) |
-| Pacotes | 29 arquivos por geração: a base, os 27 estados e o `LICENCA-DADOS.txt`; cerca de 1,4 GB ao todo, o maior (SP) 198 MB. A partir da próxima geração, também o `catalogo.json` dela e 27 arquivos de apoio com os contornos dos municípios e os pesos do perfil de moto (2 MB ao todo; ver [Municípios e pesos da moto](#municípios-e-pesos-da-moto)) |
-| Gerações no ar | As 12 mais recentes (cerca de 3 meses); hoje são 5 |
+| Geração publicada | A de [Baixar e usar](#baixar-e-usar), que muda a cada publicação; o dia e a hora estão no `built_at` do [`catalogo.json`](catalogo.json) |
+| Próxima geração | Uma por semana, no domingo ([Geração e reprodutibilidade](#geração-e-reprodutibilidade)). Se falhar ou parar, uma [issue](https://github.com/Murkiriel/andorinha/issues) fica aberta até voltar |
+| Pacotes | A base e os 27 estados: cerca de 1,4 GB ao todo, o maior (SP) perto de 200 MB. Mais 27 arquivos de apoio com os contornos dos municípios e os pesos do perfil de moto (2 MB ao todo; ver [Municípios e pesos da moto](#municípios-e-pesos-da-moto)), o `catalogo.json` da geração e o `LICENCA-DADOS.txt` |
+| Gerações no ar | As 12 mais recentes (cerca de 3 meses) |
 | Formato | `.tar.zst` com os tiles do Valhalla 3.9.1; catálogo no `schema` 1 |
 | Repositório | Público |
 
@@ -91,8 +89,8 @@ rota = actor.route(json.dumps({"locations": [{"lat": -16.6869, "lon": -49.2648},
                                "costing": "motorcycle", "directions_options": {"language": "pt-BR"}}))
 ```
 
-No Android e no iOS, com o [`valhalla-mobile`](https://github.com/Rallista/valhalla-mobile) 0.6.4 (o primeiro da
-série 3.9; o 0.6.3 é da série 3.6 e não lê estes pacotes):
+No Android e no iOS, com o [`valhalla-mobile`](https://github.com/Rallista/valhalla-mobile) 0.6.4 ou mais novo (o 0.6.4 é o
+primeiro da série 3.9; o 0.6.3 é da série 3.6 e não lê estes pacotes):
 
 ```kotlin
 val padrao = ValhallaConfigFactory.usingTilesDir(pastaDosTiles.absolutePath)
@@ -269,10 +267,11 @@ Hoje, `required_config` é `{"loki.use_connectivity": false, "service_limits.mot
   base sozinho não roteia").
 - **Com pacotes parciais, `loki.use_connectivity` tem de estar desligado** (ver "Viagens longas"), e o limite de
   distância da moto, aumentado: as duas chaves vêm em `required_config`.
-- **Uma versão do motor por geração**: os tiles só servem para o Valhalla que os gerou (ver "Compatibilidade"), e
-  pacotes de gerações diferentes não se misturam.
+- **O motor nunca pode ser mais velho que os tiles**, e tem de ser da mesma série (ver "Compatibilidade"); pacotes de
+  gerações diferentes não se misturam.
 - **O que a validação cobre:** 33 rotas por geração, com foco na moto; carro, bicicleta e a pé têm uma rota curta
-  cada. O resto do país não é conferido rota a rota.
+  cada. E 41 viagens de referência de moto pelo país, quase todas nos dois sentidos, medidas de novo a cada geração
+  (distância, tempo, pedágio, balsa e terra). O resto do país não é conferido rota a rota.
 - **Os dados são os do OpenStreetMap do dia do extrato**, com as lacunas e os erros dele (vias que faltam, sentido e
   restrições errados).
 
@@ -283,7 +282,9 @@ com os pacotes separados e monta o catálogo. Lá estão as medições e as deci
 
 Cada geração só é publicada se 33 rotas derem, com os pacotes separados, a mesma distância que com o Brasil
 inteiro. O foco é a moto: uma rota dentro de cada estado, duas entre estados vizinhos e uma viagem longa só com
-os pacotes das pontas. Carro, bicicleta e a pé têm uma rota curta cada.
+os pacotes das pontas. Carro, bicicleta e a pé têm uma rota curta cada. As viagens de referência barram a publicação
+quando é claramente quebra (uma viagem sem rota, ou várias com a distância muito fora); o que muda menos vira uma issue
+para alguém olhar, porque o mapa muda de verdade.
 
 O conjunto é gerado de novo **toda semana, no domingo** (se falhar, nos dias seguintes, até sair), com o extrato do
 OpenStreetMap mais recente, pelo GitHub Actions (workflow [`gerar`](.github/workflows/gerar.yml), com disparos às

@@ -337,29 +337,20 @@ config de quem usa os pacotes). Um par que tenha rota só com `use_trails` baixo
 que 500 km de ponta a ponta ganha pares que antes caíam: uma viagem em mil muda a média, e só decide quando as
 combinações estão a menos que isso uma da outra. Nas 75 comparações não apareceu diferença.
 
-### Tempo e a estimativa de um lote de 600
+### Tempo de um lote de 600
 
-Medido em 2026-11-15 numa máquina de 20 threads (12ª geração de Intel, até 4,9 GHz), 4 processos, com outras cargas
-na máquina:
+No Actions (`ubuntu-24.04`, 4 vCPUs), nas cinco primeiras execuções (2026-11-22 a 2026-12-20), o job inteiro levou **de
+1h17 a 1h57**, contra o limite de 6 h (e o orçamento do estudo, 5 h). Na primeira: 50 s para baixar os 28 pacotes e
+instalar, 81,5 min nos municípios, 5 min no estado (AC) e 4 s para subir as tabelas. Na de 2026-12-20: 5 CPU-horas, com os
+4 vCPUs cheios (391%), e 514 MB no maior processo. Dos 600 municípios escolhidos, 595 são refeitos: os outros são os cinco
+sem amostra. O estudo repete o que já tinha dado: na primeira execução, 4 dos 595 mudaram de peso.
 
-| Execução | Tempo | CPU |
-|---|---|---|
-| 5 municípios de MG (todos médios) | 26,8 s | 83 s (16,6 s por município) |
-| 40 municípios (38 sorteados no país, mais São Paulo e Altamira) | 7,8 min | 1.152 s; mediana de 17 s por município, 19 s de média sem os dois maiores; São Paulo 288 s, Altamira 142 s |
-| 36 do primeiro lote (6 sem peso, 30 sorteados) | 3,4 min | 739 s; 18,7 s por município com peso; 32 s por município sem amostra (50.000 sorteios) |
-| um estado, por viagem (de 400 a 580 viagens de GO, SP, PA e AM) | | 0,12 a 0,28 s por viagem (SP é a mais cara) |
+Se o runner for mais lento, o orçamento de tempo corta o lote em vez de derrubar o job. O `estudo.json` do artefato de
+diagnóstico `pesos` traz os segundos de cada município, e o `pesos-tempo.txt`, o `/usr/bin/time -v` do job.
 
-Um estado inteiro são ~10.000 viagens: 0,35 a 0,8 CPU-horas. Um lote de 600 municípios: 600 x 19 s, mais ~6 municípios
-grandes (~150 s) e os 5 sem amostra (~30 s), dá **~12.500 CPU-segundos (3,5 CPU-horas)**, e com o estado, 4,3.
-
-No runner do GitHub (`ubuntu-24.04`, 4 vCPUs de um repositório público), as premissas: cada vCPU rende 50% a 65% de
-uma thread da máquina da medição (processador de ~3,2 GHz no máximo, e os 4 vCPUs são 2 núcleos com hyperthreading),
-os 4 processos usam os 4 vCPUs o tempo todo, e o resto (baixar os pacotes da release (~1,5 GB), extrair, abrir os
-`Actor`s) leva 10 a 15 min. Então: 4,3 CPU-horas / (4 x 0,5 a 0,65) = **1,7 a 2,2 h de estudo, mais ~15 min de
-preparo: de 2 a 2,5 h**, contra o limite de 6 h do job (e o orçamento do estudo, 5 h). Folga de ~2,4x no orçamento. Se o runner for
-mais lento que o previsto, o orçamento de tempo corta o lote em vez de derrubar o job. A primeira execução no Actions
-confirma o número: o `estudo.json` do artefato de diagnóstico `pesos` traz os segundos de cada município, e o `pesos-tempo.txt`, o
-`/usr/bin/time -v` do job (pico de memória: ~0,4 GB por processo na máquina local, ~1,6 GB com 4).
+Fora do Actions, medido em 2026-11-15 numa máquina de 20 threads (12ª geração de Intel, até 4,9 GHz): ~17 s de processador
+por município médio (São Paulo, 288 s; Altamira, 142 s), ~30 s por município sem amostra (50.000 sorteios) e 0,12 a 0,28 s
+por viagem de um estado, que faz ~10.000.
 
 Esta etapa pode ser rodada à mão, sem o Actions:
 

@@ -12,7 +12,8 @@ Código que gera os pacotes de tiles e o `catalogo.json` a partir do extrato do 
   import. As dependências diretas ficam em `requirements.in`; o `requirements.txt` é gerado dele pelo `uv` (o comando
   está no topo dos dois arquivos), com todas as dependências, transitivas inclusive, em versão fixa e com o sha256 de
   cada arquivo: o `pip` recusa um arquivo que não bata. Os testes do Actions usam `requirements-testes.txt`, gerado do
-  mesmo jeito, sem o `pyvalhalla` e nas mesmas versões (`tests/test_requirements.py` confere).
+  mesmo jeito: as mesmas versões (`tests/test_requirements.py` confere) e o `osmium`, que escreve a malha pequena de um
+  teste.
 - Para mexer no código: `pip install --require-hashes -r requirements-dev.txt` traz o `ruff` (estilo, `ruff.toml`) e o
   `mypy` (tipos, `mypy.ini`), travados do mesmo jeito. A geração não usa nenhum dos dois
 - ~25 GB de disco livre (o build confere antes de começar e para na hora se faltar; o pico medido em `data/` foi
@@ -41,8 +42,9 @@ python -m mypy
 ```
 
 Os testes, o `ruff` e o `mypy` também rodam no GitHub Actions a cada push e pull request
-(`.github/workflows/testes.yml`), sem o pyvalhalla e sem os dados baixados: os testes que dependem deles são pulados, com
-o motivo no log.
+(`.github/workflows/testes.yml`), com o Valhalla de verdade: um deles monta os tiles de uma malha de 16 cruzamentos, com o
+banco de fusos, e pede uma rota. Nada ali depende do extrato do Brasil. Fora do Actions, o que precisa do pyvalhalla, do
+`osmium` ou do SpatiaLite é pulado se faltarem, com o motivo no log.
 
 A geração inteira roda no Actions, no workflow `gerar` (`.github/workflows/gerar.yml`), **toda semana, no
 domingo**: ele dispara todo dia às 03:17 e às 09:17 de Brasília, o job `interval` pergunta ao `scripts/due.py` se a

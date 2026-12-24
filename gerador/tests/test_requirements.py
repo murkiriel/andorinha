@@ -66,12 +66,11 @@ class LockedRequirementsTest(unittest.TestCase):
             self.assertIn(command, (GENERATOR_DIR / src).read_text(encoding="utf-8"), src)
 
     def test_tests_use_the_generator_versions(self):
-        """O CI testa com as mesmas versões que geram os pacotes (sem o pyvalhalla, que lá não é instalado)."""
+        """O CI testa com as mesmas versões, e os mesmos arquivos, que geram os pacotes."""
         generator, tests = locked(GENERATOR_DIR / "requirements.txt"), locked(GENERATOR_DIR / "requirements-testes.txt")
-        self.assertNotIn("pyvalhalla", tests)
-        for name, (version, hashes) in tests.items():
-            self.assertIn(name, generator, name)
-            self.assertEqual(generator[name], (version, hashes), name)
+        self.assertIn("pyvalhalla", generator)
+        for name, locked_version in generator.items():
+            self.assertEqual(locked_version, tests.get(name), name)
 
     def test_pyvalhalla_is_the_pinned_valhalla(self):
         self.assertEqual(config.VALHALLA_VERSION, pins_in(GENERATOR_DIR / "requirements.in")["pyvalhalla"])

@@ -1,7 +1,7 @@
-# Testes do gerador, mais ruff e mypy, a cada push e pull request. Só a conferência: nada de gerar tiles nem publicar
-# aqui (isso é o workflow gerar, que prepara a máquina para o build do Brasil). Sem o pyvalhalla e sem os dados
-# baixados, os testes que dependem deles são pulados com o motivo no log. Actions fixadas pelo SHA do commit, com a tag
-# em comentário, e dependências do gerador/requirements-testes.txt e do requirements-dev.txt, travados com hashes.
+# Testes do gerador, mais ruff e mypy, a cada push e pull request. Só a conferência: nada de gerar os tiles do Brasil nem
+# publicar aqui (isso é o workflow gerar, que prepara a máquina para isso); o build de verdade que roda é o de uma malha de
+# 16 cruzamentos. Actions fixadas pelo SHA do commit, com a tag em comentário, e dependências do
+# gerador/requirements-testes.txt e do requirements-dev.txt, travados com hashes.
 name: testes
 
 on:
@@ -22,9 +22,11 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.12"
-      # As do gerador sem o pyvalhalla, nas mesmas versões, travadas com hashes (gerador/requirements-testes.in).
+      # As do gerador, nas mesmas versões, mais o pyosmium, travadas com hashes (gerador/requirements-testes.in).
       - name: Dependências dos testes
         run: pip install --require-hashes -r requirements-testes.txt
+      - name: SpatiaLite (o banco de fusos do teste de ponta a ponta)
+        run: sudo apt-get update -q && sudo apt-get install -y -q libsqlite3-mod-spatialite
       # ruff e mypy, também travados com hashes (gerador/requirements-dev.in).
       - name: Dependências de conferência
         run: pip install --require-hashes -r requirements-dev.txt

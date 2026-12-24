@@ -2,6 +2,7 @@
 Brasil. Cada nó do grafo leva o fuso dele, e uma rota com `date_time` responde com a hora de chegada e o fuso; quem
 usa os pacotes não precisa de arquivo nenhum a mais."""
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -121,7 +122,7 @@ class PinnedArchiveTest(unittest.TestCase):
 
 
 def _ready():
-    """Valhalla, pyosmium e o mod_spatialite presentes? (no CI de testes, não: o teste de ponta a ponta é pulado)"""
+    """O que falta para o teste de ponta a ponta (o Valhalla, o pyosmium ou o mod_spatialite), ou None."""
     try:
         import osmium  # noqa: F401
         from andorinha import engine
@@ -138,6 +139,8 @@ class EndToEndTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         why = _ready()
+        if why and os.environ.get("GITHUB_ACTIONS"):
+            raise AssertionError(f"no Actions este teste não pode ser pulado: {why}")
         if why:
             raise unittest.SkipTest(f"sem Valhalla, pyosmium ou mod_spatialite ({why})")
 

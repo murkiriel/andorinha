@@ -129,7 +129,8 @@ confira se cada ponto cai numa UF instalada e, se não cair, peça o pacote dela
 **O seu motor nunca pode ser mais velho que os tiles**, e tem de ser da mesma série: o formato muda entre versões. A versão
 de cada geração está no campo `valhalla_version` do `catalogo.json`: confira antes de baixar e recuse uma geração mais nova
 que o seu motor ou de outra série. O Valhalla não faz isso sozinho: abre o tile e, no máximo, escreve um aviso no log. Um
-motor mais novo da mesma série lê (com o 3.9.3, as rotas de referência destes pacotes saem idênticas).
+motor mais novo da mesma série lê: com o `pyvalhalla` mais novo do PyPI em 2026-12-24, as rotas de referência destes
+pacotes saem idênticas.
 
 Os pacotes passaram da série 3.6 para a 3.9 na geração `2026-11-09-c17dff60`, para acompanhar o `valhalla-mobile`
 0.6.4 (de 2026-10-06), o primeiro a embutir a série 3.9. O formato do tile mudou nessa troca: os pacotes novos não servem para um motor da série 3.6 (como o

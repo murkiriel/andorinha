@@ -6,4 +6,4 @@
 # pyvalhalla TEM de ser a versão do Valhalla que vai ler os tiles (andorinha/config.py, VALHALLA_VERSION).
 pyvalhalla==3.9.1
 zstandard==0.25.0  # o .tar.zst de cada pacote
-shapely==2.1.2     # em que UF cai cada tile, pela malha do IBGE
+shapely==2.2.0     # em que UF cai cada tile, pela malha do IBGE

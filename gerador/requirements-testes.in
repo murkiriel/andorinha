@@ -5,4 +5,4 @@
 # Para gerar de novo, desta pasta (tests/test_requirements.py confere que as versões batem com as do gerador):
 #     uv pip compile requirements-testes.in --generate-hashes --python-version 3.12 -o requirements-testes.txt
 zstandard==0.25.0
-shapely==2.1.2
+shapely==2.2.0

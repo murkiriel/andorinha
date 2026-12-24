@@ -63,6 +63,8 @@ def main(argv: Optional[Sequence[str]] = None, fetch: Callable[[str], str] = net
         for text in [f"QUEBRA: {b}" for b in verdict.breaks] + [f"AVISO: {w}" for w in verdict.warnings]:
             print(text)
         print(f"{len(book.pairs)} pares, {len(verdict.breaks)} quebras, {len(verdict.warnings)} avisos")
+        if verdict.pairs:
+            print(f"Se foi o mapa que mudou: python scripts/routes.py accept --only {' '.join(verdict.pairs)}")
         if verdict.breaks:
             sys.exit(1)
 

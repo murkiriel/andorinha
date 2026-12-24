@@ -1,5 +1,7 @@
 """Os workflows do GitHub Actions: o que precisa continuar valendo neles, lido do texto dos arquivos (sem YAML)."""
 import re
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 
@@ -13,7 +15,7 @@ def workflows():
 
 class RunnerTest(unittest.TestCase):
     def test_there_are_workflows(self):
-        self.assertEqual(["gerar.yml", "testes.yml"], list(workflows()))
+        self.assertEqual(["gerar.yml", "testes.yml", "vigia.yml"], list(workflows()))
 
     def test_runner_image_is_pinned(self):
         """Imagem com versão, nunca `-latest`: quando o GitHub troca a imagem por trás do `ubuntu-latest`, o passo
@@ -55,7 +57,7 @@ class PinnedDependenciesTest(unittest.TestCase):
                 seen += 1
                 self.assertRegex(line, r"^\s*(- )?uses: [\w.-]+/[\w./-]+@[0-9a-f]{40}  # v\d+\.\d+\.\d+$",
                                  f"{name}: {line.strip()}")
-        self.assertEqual(10, seen)
+        self.assertEqual(11, seen)
 
 
 def job(text: str, name: str) -> str:
@@ -166,19 +168,10 @@ class ScheduledGenerationTest(unittest.TestCase):
         self.assertIn("WEIGHTS_RESULT: ${{ needs.weights.result }}", report)
         self.assertIn('--weights "$WEIGHTS_RESULT"', report)
 
-    def test_the_alert_job_reads_the_catalog_as_it_is_now(self):
-        """A "Publicação parada" lê a idade do catalogo.json: do ramo de agora, que o disparo pode ter acabado de
-        atualizar, e não do commit do disparo (que ficaria velho e abriria a issue por engano)."""
-        report = job(self.text, "alert")
-        self.assertIn("actions/checkout@", report)
-        self.assertIn("ref: ${{ github.ref }}", report)
-
-    def test_the_alert_job_runs_in_every_scheduled_run_whatever_the_interval_said(self):
-        """A idade da geração publicada se confere também quando o interval diz "ainda não" e o build é pulado."""
-        report = job(self.text, "alert")
-        self.assertIn("if: always() &&", report)
-        self.assertNotIn("needs.interval.outputs", report)
-        self.assertNotIn("generate.result ==", report)
+    def test_the_stale_publication_is_not_checked_from_inside(self):
+        """Um aviso dentro do gerar cala junto quando ele está desligado ou não dispara: é do vigia."""
+        self.assertNotIn("Publicação parada", self.text)
+        self.assertNotIn("watch.py", self.text)
 
     def test_only_the_alert_job_writes_issues(self):
         top = self.text.split("\njobs:\n", 1)[0]
@@ -186,6 +179,38 @@ class ScheduledGenerationTest(unittest.TestCase):
         self.assertIn("      issues: write\n", job(self.text, "alert"))
         self.assertNotIn("issues:", self.generate)
 
+
+class WatchTest(unittest.TestCase):
+    """O vigia confere a publicação de fora do gerar, todo dia, sem instalar nada."""
+
+    def setUp(self):
+        self.text = workflows()["vigia.yml"].replace("\r\n", "\n")
+        self.watch = job(self.text, "watch")
+
+    def test_runs_every_day_away_from_the_full_hour_and_from_the_generation(self):
+        crons = re.findall(r'(?m)^    - cron: "([^"]+)"', self.text)
+        self.assertEqual(["53 21 * * *"], crons)
+        self.assertNotIn(crons[0], workflows()["gerar.yml"])
+        self.assertIn("  workflow_dispatch:\n", self.text)
+
+    def test_checks_the_tip_of_main_and_not_the_commit_of_the_trigger(self):
+        self.assertIn("          ref: main\n", self.watch)
+
+    def test_only_writes_issues_and_only_in_the_project_repository(self):
+        self.assertIn("permissions:\n  contents: read\n  issues: write\n", self.text)
+        self.assertIn("if: github.repository == 'Murkiriel/andorinha'\n", self.watch)
+
+    def test_runs_the_tested_script_on_the_python_of_the_machine(self):
+        self.assertIn('run: python3 gerador/scripts/watch.py --run-url "$RUN_URL"\n', self.watch)
+        self.assertNotIn("pip install", self.text)
+
+    def test_the_scripts_of_the_warnings_need_only_the_standard_library(self):
+        """Os dois jobs de aviso não instalam as dependências: importar shapely, zstandard, numpy ou valhalla ali
+        derrubaria o aviso justamente quando ele faz falta."""
+        for script in ("alert", "watch", "due"):
+            r = subprocess.run([sys.executable, "-S", str(REPO / "gerador" / "scripts" / f"{script}.py"), "--help"],
+                               capture_output=True, text=True, cwd=REPO)
+            self.assertEqual(0, r.returncode, f"{script}: {r.stderr}")
 
 
 class WeightsStudyJobTest(unittest.TestCase):

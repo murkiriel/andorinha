@@ -1,0 +1,40 @@
+# Confere todo dia o que está publicado e põe duas issues fixas de acordo (scripts/watch.py):
+# - "Publicação parada": a geração publicada (built_at do catalogo.json) tem mais de 9 dias, os 7 do ciclo e 2 de folga.
+#   Diz o que conferir, em ordem; um comentário por semana enquanto seguir parada; fecha quando sai uma geração nova.
+# - "Rotas de referência fora da faixa": as medidas que a geração publicada levou na release (rotas_medidas.json) contra
+#   gerador/rotas_referencia.json. Abre uma vez e acompanha a lista; fecha quando todas estão na faixa.
+#
+# Fica fora do gerar de propósito: um aviso dentro dele cala junto quando o gerar está desligado, com erro no arquivo ou
+# sem disparar. Falha de uma geração que rodou é assunto do job alert do gerar (issue "Geração falhando").
+#
+# Num repositório público sem atividade por 60 dias, o GitHub desliga todos os agendamentos, este também. Não precisa de
+# truque para impedir: cada geração publicada é um commit, então chegar lá são 60 dias de publicação parada, com a issue
+# aberta desde o 10º, dizendo a data do desligamento e como religar.
+name: vigia
+
+on:
+  schedule:
+    - cron: "53 21 * * *"   # todo dia, 18:53 em Brasília: depois dos dois disparos do gerar e fora da hora cheia
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    # Só no repositório do projeto: um fork não gera sozinho, e o catálogo dele envelhece sem ser defeito.
+    if: github.repository == 'Murkiriel/andorinha'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # A ponta do main, não o commit do disparo: um disparo atrasado tem de ver a geração que acabou de sair.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: main
+
+      - name: Issues "Publicação parada" e "Rotas de referência fora da faixa"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 gerador/scripts/watch.py --run-url "$RUN_URL"

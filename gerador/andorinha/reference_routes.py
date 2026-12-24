@@ -297,7 +297,7 @@ def published(catalog: Path, book: Book, fetch: Fetch = net.fetch_text) -> Tuple
     except (FileNotFoundError, net.PermanentError):
         return {}, None
     except (net.DownloadError, ValueError, KeyError, TypeError, AttributeError) as e:
-        return {}, f"sem as medidas da geração publicada ({e.__class__.__name__}: {e}); a comparação é só com a referência"
+        return {}, f"sem as medidas da geração publicada ({e.__class__.__name__}: {e})"
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -330,9 +330,11 @@ def out_of_range(expected: Measure, now: Measure) -> List[str]:
 
 @dataclass
 class Verdict:
-    """`breaks` para a geração; `warnings` só avisa."""
+    """`breaks` para a geração; `warnings` só avisa. `pairs`: os ids dos pares com aviso ou sem rota, que o `accept
+    --only` pede."""
     breaks: List[str] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
+    pairs: List[str] = field(default_factory=list)
 
 
 def _changes(pair: Pair, quantities: Sequence[str], now: Measure, reference: Measure,
@@ -354,6 +356,7 @@ def judge(book: Book, measured: Measures, before: Optional[Measures] = None) -> 
     verdict = Verdict()
     far, moved = [], []
     for pair in book.pairs:
+        found = len(verdict.breaks) + len(verdict.warnings)
         pair_far = pair_moved = False
         for direction in pair.directions():
             name = f"{pair.name} ({DIRECTIONS[direction]})"
@@ -381,6 +384,7 @@ def judge(book: Book, measured: Measures, before: Optional[Measures] = None) -> 
             elif old is not None and out_of_range(old, now):
                 verdict.warnings.append(f"{name}: na faixa da referência, mas mudou desde a geração publicada: "
                                         f"{_changes(pair, out_of_range(old, now), now, reference, old)}")
+        verdict.pairs += [pair.id] if len(verdict.breaks) + len(verdict.warnings) > found else []
         far += [pair.name] if pair_far else []
         moved += [pair.name] if pair_moved else []
     if len(far) >= BREAK_KM_PAIRS:
@@ -431,9 +435,10 @@ def check(book: Book, tiles_dir: Path, osm_timestamp: str, dest: Path, catalog: 
     before, problem = published(catalog, book, fetch)
     verdict = judge(book, measured, before)
     if accepted:
-        verdict = Verdict([], [f"{b} (aceito por ANDORINHA_ACCEPT_ROUTES)" for b in verdict.breaks] + verdict.warnings)
+        verdict.warnings[:0] = [f"{b} (aceito por ANDORINHA_ACCEPT_ROUTES)" for b in verdict.breaks]
+        verdict.breaks = []
     if problem:
-        verdict.warnings.append(problem)
+        verdict.warnings.append(f"{problem}; a comparação é só com a referência")
     for pair in book.pairs:
         results = measured[pair.id]
         print(f"[rotas] {pair.name}: {_both(pair, results, lambda m: show('km', m.km))} em "

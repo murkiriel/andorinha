@@ -25,6 +25,11 @@ def catalog_built_at(catalog: Path) -> Optional[str]:
     return built_at if isinstance(built_at, str) else None
 
 
+def parse_utc(text: Optional[str]) -> datetime:
+    """A data de um texto como 2026-12-20T12:24:32Z (o `built_at` do catálogo, as datas do gh), ou ValueError."""
+    return datetime.strptime(text or "", "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+
+
 def week_start(now: datetime) -> datetime:
     """O domingo mais recente (o de hoje, se hoje é domingo), 00:00 em Brasília, em UTC."""
     local = now.astimezone(BRASILIA)
@@ -41,7 +46,7 @@ def generation_due(built_at: Optional[str], now: datetime, manual: bool = False)
     if manual:
         return True, "disparado à mão: gera"
     try:
-        built = datetime.strptime(built_at or "", "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+        built = parse_utc(built_at)
     except ValueError:
         return True, "sem a data da geração publicada: gera"
     start = week_start(now)

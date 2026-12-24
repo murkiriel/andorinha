@@ -30,8 +30,8 @@
 #   no catalogo.json nem nos arquivos já publicados. A geração seguinte parte delas: os pesos refeitos chegam ao app
 #   uma geração depois. Falhar ou estourar o tempo aqui não muda nada do que foi publicado e não abre a issue "Geração
 #   falhando": o alert abre a "Estudo dos pesos falhando".
-# - alert: só em execução agendada, depois dos outros (ver o job). Três issues fixas: "Geração falhando",
-#   "Estudo dos pesos falhando" e "Publicação parada" (a geração publicada tem mais de 9 dias).
+# - alert: só em execução agendada, depois dos outros (ver o job). Duas issues fixas: "Geração falhando" e "Estudo dos
+#   pesos falhando". O que este workflow não vê de dentro (ele desligado ou sem disparar) é do vigia.yml.
 #
 # Reprodutível só a geração corrente: as actions vão fixadas pelo SHA do commit, com a tag em comentário (uma
 # tag pode ser movida), e as dependências Python saem do gerador/requirements.txt, travado com hashes.
@@ -239,13 +239,10 @@ jobs:
 
   alert:
     # Avisos, só em execução agendada (à mão não avisa: quem disparou está olhando). Roda por último, com o resultado de
-    # todos os jobs (scripts/alert.py), e mexe em três issues fixas:
+    # todos os jobs (scripts/alert.py), e mexe em duas issues fixas:
     # - "Geração falhando": abre (ou comenta) se o interval ou o generate falhou; comenta e fecha na primeira geração
     #   que publicou. Sem isto, as gerações agendadas de 2026-11-03 a 2026-11-08 falharam sem ninguém saber.
     # - "Estudo dos pesos falhando": o mesmo para o job weights, que falha sem mexer no que foi publicado.
-    # - "Publicação parada": em TODO disparo agendado, mesmo com o interval dizendo "ainda não", confere a idade da
-    #   geração publicada; mais de 9 dias (7 do ciclo e 2 de folga) abre a issue. Pega o que as outras não veem:
-    #   o agendamento que não dispara, o interval que erra, a release que não sobe.
     needs: [interval, generate, weights]
     if: always() && github.event_name == 'schedule' && github.repository == 'Murkiriel/andorinha'
     runs-on: ubuntu-24.04
@@ -254,13 +251,9 @@ jobs:
       contents: read
       issues: write
     steps:
-      # O catálogo do ramo como está agora, não o do commit do disparo: se este disparo publicou, a idade tem de ser a
-      # da geração nova, ou a issue "Publicação parada" ficaria aberta (ou abriria) por engano.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          ref: ${{ github.ref }}
 
-      - name: Issues "Geração falhando", "Estudo dos pesos falhando" e "Publicação parada"
+      - name: Issues "Geração falhando" e "Estudo dos pesos falhando"
         env:
           GH_TOKEN: ${{ github.token }}
           INTERVAL_RESULT: ${{ needs.interval.result }}

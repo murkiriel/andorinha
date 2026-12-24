@@ -28,6 +28,7 @@ python generate.py --from packages   # reaproveita os tiles de data/build/
 python scripts/publish.py            # confere a geração (não publica nada)
 python scripts/publish.py --release  # sobe os pacotes numa release e grava o catalogo.json na raiz
 python scripts/due.py                # está na hora de gerar de novo? (só responde; não gera)
+python scripts/watch.py --run-url -  # o que o vigia faz todo dia: mexe nas issues do repositório (precisa do gh)
 python scripts/weights.py study --release <build_id> --out data/pesos  # o lote de pesos da semana, sobre uma release publicada (demora horas)
 python scripts/weights.py upload --tag <build_id> --out data/pesos     # sobe o resultado como assets extras da mesma release
 python scripts/routes.py measure     # mede as rotas de referência nos tiles de data/build/ e compara
@@ -42,17 +43,30 @@ A geração inteira roda no Actions, no workflow `gerar` (`.github/workflows/ger
 domingo**: ele dispara todo dia às 03:17 e às 09:17 de Brasília, o job `interval` pergunta ao `scripts/due.py` se a
 geração publicada (`built_at` do `catalogo.json`) é de antes do último domingo, 00:00 em Brasília, e só então o build
 roda, estuda o lote de pesos e publica. Se a geração falhar, o disparo seguinte tenta de novo, e os dias seguintes também, até sair; uma
-geração à mão no meio da semana não adia a do domingo. Uma execução agendada que falha abre a issue **"Geração
-falhando"** (ou comenta nela, se já estiver aberta), com o link da execução; a primeira que gerar e publicar comenta e
-fecha a issue (job `alert`, `scripts/alert.py`). Quem acompanha o repositório recebe a notificação. O mesmo job
-cuida de mais duas issues: **"Estudo dos pesos falhando"** (o job `weights` falhou; os pesos pararam de se renovar,
-mas nada do que foi publicado muda) e **"Publicação parada"** (a geração publicada tem mais de 9 dias, os 7 do ciclo
-e 2 de folga; é conferida em todo disparo agendado, mesmo quando o `interval` diz "ainda não", e pega o agendamento
-que não dispara, o `interval` que erra e a release que não sobe). O `alert` roda por último, depois do `weights`. São dois horários, fora da hora cheia, porque o GitHub atrasa ou pula disparos
-agendados sem avisar: o segundo cobre o primeiro e, se o primeiro já publicou, só confere a data e para. Disparado à
-mão, gera na hora e só publica com `publish` marcado. Num fork, o agendamento não gera.
+geração à mão no meio da semana não adia a do domingo. São dois horários, fora da hora cheia, porque o GitHub atrasa ou
+pula disparos agendados sem avisar: o segundo cobre o primeiro e, se o primeiro já publicou, só confere a data e para.
+Disparado à mão, gera na hora e só publica com `publish` marcado. Num fork, o agendamento não gera.
 
-O workflow tem dois jobs depois do `interval`, em fila. O `generate` libera espaço apagando ferramentas pré-instaladas da
+Quem avisa são quatro issues fixas, que abrem e fecham sozinhas; quem acompanha o repositório recebe a notificação (a
+lógica fica em `andorinha/alert.py`). Duas são do job `alert` do `gerar`, que roda por último em todo disparo agendado
+(`scripts/alert.py`):
+- **"Geração falhando"**: o `interval` ou o `generate` falhou. Cada nova falha comenta, com o link da execução; fecha na
+  primeira geração que publicar.
+- **"Estudo dos pesos falhando"**: o `weights` falhou. Os pesos pararam de se renovar, mas nada do que foi publicado muda.
+
+As outras duas dependem só do que está publicado e são de outro workflow, o `vigia` (`.github/workflows/vigia.yml`,
+`scripts/watch.py`), todo dia às 18:53 de Brasília. Fica separado porque um aviso dentro do `gerar` cala junto quando ele
+está desligado, com erro no arquivo ou sem disparar:
+- **"Publicação parada"**: a geração publicada tem mais de 9 dias (os 7 do ciclo e 2 de folga), ou o `catalogo.json` não
+  existe ou não se lê. Diz o que conferir, em ordem, ganha um comentário por semana e fecha quando sai uma geração nova.
+- **"Rotas de referência fora da faixa"**: ver [Rotas de referência](#rotas-de-referência). O texto acompanha a lista, e só
+  uma rota nova nela vira comentário; fecha quando todas estão na faixa.
+
+Num repositório público, o GitHub desliga todos os agendamentos depois de 60 dias sem atividade, o do `vigia` também.
+Cada geração publicada é um commit, então isso só acontece com a publicação parada há quase dois meses: a issue, aberta
+desde o 10º dia, diz a data. Para religar: Actions, o workflow, "Enable workflow".
+
+O `gerar` tem dois jobs depois do `interval`, em fila, e o `alert` no fim. O `generate` libera espaço apagando ferramentas pré-instaladas da
 máquina, põe os dados e 12 GB de swap no disco com mais espaço livre, gera, guarda os logs e as medições (memória, swap
 e disco a cada 30 s) como artefato de diagnóstico (se a cota de artefatos da conta acabar, esse upload falha sem derrubar
 o job) e publica pelo `publish.py`, como sempre. **Nada da geração passa por artefato do Actions.** O `weights` roda
@@ -101,6 +115,8 @@ Módulos de apoio:
   conferência das tabelas, a execução de um lote); `scripts/weights.py` é só a linha de comando.
 - `andorinha/schedule.py`: a regra semanal (gera se o `built_at` do `catalogo.json` publicado é de antes do último
   domingo, 00:00 em Brasília); `scripts/due.py` é só a linha de comando. Até 2026-11-08 era a cada 29 dias.
+- `andorinha/alert.py`: as issues fixas de aviso; `scripts/alert.py` (o job `alert` do `gerar`) e `scripts/watch.py` (o
+  `vigia`) são só as linhas de comando. Só usa a biblioteca padrão: os dois rodam sem instalar as dependências.
 - `andorinha/tiles.py`: a grade de tiles (caminho do arquivo, nível, índice e retângulo).
 - `andorinha/net.py`: downloads que retomam de onde pararam (`Range`), nunca deixam arquivo pela metade com o nome final e só repetem erro passageiro (4xx, fora 408 e 429, falha na hora).
   Corpo comprimido (gzip) é descomprimido ao gravar: o IBGE manda a malha assim para os executores do Actions,

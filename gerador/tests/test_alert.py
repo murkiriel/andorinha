@@ -1,5 +1,6 @@
-"""O aviso de geração agendada que falhou: a issue fixa "Geração falhando", aberta, comentada e fechada pelo workflow.
-Nenhum teste chama o `gh` de verdade."""
+"""Os avisos nas issues fixas ("Geração falhando", "Estudo dos pesos falhando", "Publicação parada" e "Rotas de
+referência fora da faixa"), abertas, comentadas e fechadas pelos workflows gerar e vigia. Nenhum teste chama o `gh` de
+verdade nem a rede."""
 import importlib.util
 import io
 import json
@@ -7,28 +8,36 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
-from datetime import datetime, timezone
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 GENERATOR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(GENERATOR))
-from andorinha import alert  # noqa: E402
+from andorinha import alert, net, reference_routes as routes  # noqa: E402
 
 RUN = "https://github.com/murkiriel/andorinha/actions/runs/123"
+NOW = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
 
 
 class FakeGh:
-    """Imita o `gh issue list/create/comment/close` usado pelo aviso."""
+    """Imita o `gh issue list/create/comment/edit/close` usado pelos avisos. `now` é o relógio do GitHub: o `updatedAt`
+    de uma issue é a última vez em que algo a mudou."""
 
     def __init__(self):
-        self.issues = {}  # número -> {"title", "state", "body", "comments"}
+        self.issues = {}  # número -> {"title", "state", "body", "comments", "updatedAt"}
         self.commands = []
         self.fixed_error = None  # (código, stderr) para qualquer comando
+        self.now = NOW
 
-    def add(self, title, state="OPEN"):
+    def add(self, title, state="OPEN", body=""):
         number = len(self.issues) + 1
-        self.issues[number] = {"title": title, "state": state, "body": "", "comments": []}
+        self.issues[number] = {"title": title, "state": state, "body": body, "comments": []}
+        self.touch(number)
         return number
+
+    def touch(self, number):
+        self.issues[number]["updatedAt"] = self.now.strftime("%Y-%m-%dT%H:%M:%SZ")
 
     def value(self, args, flag):
         return args[args.index(flag) + 1]
@@ -40,13 +49,17 @@ class FakeGh:
         action = args[1]
         if action == "list":
             state = self.value(args, "--state").upper()
-            found = [{"number": n, "title": i["title"]} for n, i in self.issues.items() if i["state"] == state]
+            fields = self.value(args, "--json").split(",")
+            found = [{f: {"number": n, **i}[f] for f in fields} for n, i in self.issues.items() if i["state"] == state]
             return 0, json.dumps(found), ""
         if action == "create":
-            number = self.add(self.value(args, "--title"))
-            self.issues[number]["body"] = self.value(args, "--body")
+            number = self.add(self.value(args, "--title"), body=self.value(args, "--body"))
             return 0, f"https://github.com/x/y/issues/{number}\n", ""
         number = int(args[2])
+        self.touch(number)
+        if action == "edit":
+            self.issues[number]["body"] = self.value(args, "--body")
+            return 0, "", ""
         if action == "comment":
             self.issues[number]["comments"].append(self.value(args, "--body"))
             return 0, "", ""
@@ -82,7 +95,7 @@ class SyncTest(unittest.TestCase):
         self.gh = FakeGh()
 
     def sync(self, result):
-        return alert.sync(self.gh, result, RUN, "2026-11-15")
+        return alert.sync(self.gh, result, RUN, NOW)
 
     def open_ones(self):
         return [i for i in self.gh.issues.values() if i["state"] == "OPEN"]
@@ -90,18 +103,18 @@ class SyncTest(unittest.TestCase):
     def test_first_failure_opens_the_issue(self):
         self.assertEqual("aberta", self.sync("falhou"))
         [issue] = self.open_ones()
-        self.assertEqual(alert.TITLE, issue["title"])
+        self.assertEqual(alert.GENERATION.title, issue["title"])
         self.assertIn(RUN, issue["body"])
-        self.assertIn("2026-11-15", issue["body"])
+        self.assertIn("2026-11-30 12:00 UTC", issue["body"])
 
     def test_next_failure_comments_on_the_same_issue(self):
-        number = self.gh.add(alert.TITLE)
+        number = self.gh.add(alert.GENERATION.title)
         self.assertEqual("comentada", self.sync("falhou"))
         self.assertEqual(1, len(self.gh.issues))
         self.assertIn(RUN, self.gh.issues[number]["comments"][0])
 
     def test_success_closes_the_issue(self):
-        number = self.gh.add(alert.TITLE)
+        number = self.gh.add(alert.GENERATION.title)
         self.assertEqual("fechada", self.sync("ok"))
         self.assertEqual("CLOSED", self.gh.issues[number]["state"])
         self.assertIn(RUN, self.gh.issues[number]["comments"][-1])
@@ -112,17 +125,17 @@ class SyncTest(unittest.TestCase):
 
     def test_nothing_to_report_does_not_call_gh(self):
         """Duas vezes por dia o build é pulado: nem a lista de issues é lida."""
-        self.gh.add(alert.TITLE)
+        self.gh.add(alert.GENERATION.title)
         self.assertEqual("nada", self.sync("nada"))
         self.assertEqual([], self.gh.commands)
 
     def test_a_closed_issue_is_not_reused(self):
-        self.gh.add(alert.TITLE, state="CLOSED")
+        self.gh.add(alert.GENERATION.title, state="CLOSED")
         self.assertEqual("aberta", self.sync("falhou"))
         self.assertEqual(1, len(self.open_ones()))
 
     def test_only_the_exact_title_counts(self):
-        other = self.gh.add(alert.TITLE + " no fork")
+        other = self.gh.add(alert.GENERATION.title + " no fork")
         self.assertEqual("aberta", self.sync("falhou"))
         self.assertEqual([], self.gh.issues[other]["comments"])
         self.assertEqual(2, len(self.open_ones()))
@@ -154,14 +167,14 @@ class WeightsSyncTest(unittest.TestCase):
         self.gh = FakeGh()
 
     def sync(self, result):
-        return alert.sync(self.gh, result, RUN, "2026-11-22 16:50 UTC", alert.WEIGHTS)
+        return alert.sync(self.gh, result, RUN, NOW, alert.WEIGHTS)
 
     def test_failure_opens_the_issue(self):
         self.assertEqual("aberta", self.sync("falhou"))
         [issue] = self.gh.issues.values()
         self.assertEqual("Estudo dos pesos falhando", issue["title"])
         self.assertIn(RUN, issue["body"])
-        self.assertIn("2026-11-22", issue["body"])
+        self.assertIn("2026-11-30", issue["body"])
 
     def test_next_failure_comments(self):
         number = self.gh.add(alert.WEIGHTS.title)
@@ -180,15 +193,12 @@ class WeightsSyncTest(unittest.TestCase):
         self.assertEqual([], self.gh.commands)
 
     def test_does_not_touch_the_generation_issue(self):
-        generation = self.gh.add(alert.TITLE)
+        generation = self.gh.add(alert.GENERATION.title)
         self.assertEqual("aberta", self.sync("falhou"))
         self.assertEqual([], self.gh.issues[generation]["comments"])
         self.assertEqual("OPEN", self.gh.issues[generation]["state"])
         self.assertEqual("fechada", self.sync("ok"))
         self.assertEqual("OPEN", self.gh.issues[generation]["state"])
-
-
-NOW = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
 
 
 class StaleOutcomeTest(unittest.TestCase):
@@ -213,61 +223,156 @@ class StaleOutcomeTest(unittest.TestCase):
         result, detail = alert.stale_outcome("2026-11-15T17:30:00Z", NOW)
         self.assertEqual("falhou", result)
         self.assertIn("2026-11-15T17:30:00Z", detail)
-        self.assertIn("14.8 dias", detail)
+        self.assertIn("14,8 dias", detail)
 
-    def test_missing_or_broken_date_says_nothing(self):
+    def test_missing_or_broken_date_is_reported(self):
+        """Quem baixa os pacotes lê o mesmo catálogo: sem ele, ou sem a data, a publicação não está boa."""
         for built_at in (None, "", "ontem", "2026-11-22"):
-            self.assertEqual("nada", self.at(built_at), built_at)
+            result, detail = alert.stale_outcome(built_at, NOW)
+            self.assertEqual("falhou", result, built_at)
+            self.assertIn("catalogo.json", detail)
+
+    def test_says_the_day_github_turns_the_schedules_off(self):
+        """60 dias depois do último commit, e só quando há o que avisar."""
+        commit = datetime(2026, 11, 15, 18, 0, tzinfo=timezone.utc)
+        self.assertIn("até 2027-01-14 (60 dias depois do último)", alert.stale_outcome("2026-11-15T17:30:00Z", NOW, commit)[1])
+        self.assertIn("até 2027-01-14", alert.stale_outcome(None, NOW, commit)[1])
+        self.assertNotIn("60 dias", alert.stale_outcome("2026-11-29T17:30:00Z", NOW, commit)[1])
 
 
 class StaleSyncTest(unittest.TestCase):
     def setUp(self):
         self.gh = FakeGh()
 
-    def sync(self, built_at):
-        result, detail = alert.stale_outcome(built_at, NOW)
-        return alert.sync(self.gh, result, RUN, "2026-11-30 12:00 UTC", alert.STALE, detail)
+    def sync(self, built_at, days=0.0):
+        """A conferência de `days` dias depois de NOW."""
+        self.gh.now = NOW + timedelta(days=days)
+        result, detail = alert.stale_outcome(built_at, self.gh.now)
+        return alert.sync(self.gh, result, RUN, self.gh.now, alert.STALE, detail)
 
-    def test_stale_opens_then_comments_then_closes_when_the_generation_returns(self):
-        self.assertEqual("aberta", self.sync("2026-11-15T17:30:00Z"))
+    def test_opens_reminds_every_week_and_closes_when_the_generation_returns(self):
+        old = "2026-11-15T17:30:00Z"
+        self.assertEqual("aberta", self.sync(old))
         [issue] = self.gh.issues.values()
         self.assertEqual("Publicação parada", issue["title"])
-        self.assertIn("2026-11-15T17:30:00Z", issue["body"])
-        self.assertIn("14.8 dias", issue["body"])
-        self.assertEqual("comentada", self.sync("2026-11-15T17:30:00Z"))
-        self.assertEqual(1, len(issue["comments"]))
-        self.assertEqual("fechada", self.sync("2026-11-29T17:30:00Z"))
+        self.assertIn("14,8 dias", issue["body"])
+        self.assertEqual(["avisada há pouco"] * 6, [self.sync(old, day) for day in range(1, 7)])
+        self.assertEqual([], issue["comments"])
+        self.assertEqual("comentada", self.sync(old, 6.7))  # o agendamento atrasa horas: 7 dias cravados perderiam a vez
+        self.assertEqual(["avisada há pouco"] * 6, [self.sync(old, 6.7 + day) for day in range(1, 7)])
+        self.assertEqual("comentada", self.sync(old, 13.7))
+        self.assertEqual("fechada", self.sync("2026-12-13T17:30:00Z", 14))
         self.assertEqual("CLOSED", issue["state"])
-        self.assertIn("2026-11-29T17:30:00Z", issue["comments"][-1])
+        self.assertIn("2026-12-13T17:30:00Z", issue["comments"][-1])
+        self.assertEqual(3, len(issue["comments"]))
+
+    def test_the_issue_says_what_to_check_and_where(self):
+        self.sync("2026-11-15T17:30:00Z")
+        [issue] = self.gh.issues.values()
+        for text in ("/actions/workflows/gerar.yml", "Enable workflow", "Geração falhando", "Run workflow", RUN):
+            self.assertIn(text, issue["body"])
 
     def test_fresh_generation_without_an_issue_does_nothing(self):
         self.assertEqual("nada", self.sync("2026-11-29T17:30:00Z"))
         self.assertEqual({}, self.gh.issues)
 
 
-class ScriptTest(unittest.TestCase):
-    """scripts/alert.py, a linha de comando do workflow, com o gh falso e o relógio injetados."""
+BEFORE = routes.Measure(638.73, 391.1, 8.8, 0, 0)  # Foz do Iguaçu -> Curitiba em 2026-12-13
+AFTER = routes.Measure(638.73, 445.4, 8.8, 0, 0)  # e em 2026-12-20, com os limites da BR-277 em 80 km/h
+
+
+class RoutesTest(unittest.TestCase):
+    """A issue "Rotas de referência fora da faixa", com as medidas que a geração publicada levou na release."""
 
     def setUp(self):
-        spec = importlib.util.spec_from_file_location("alert_script", GENERATOR / "scripts" / "alert.py")
-        self.script = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(self.script)
         self.gh = FakeGh()
-        self._tmp = tempfile.TemporaryDirectory()
-        self.catalog = Path(self._tmp.name) / "catalogo.json"
-        self.set_built_at("2026-11-29T17:30:00Z")  # recente em NOW
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.catalog = Path(tmp.name) / "catalogo.json"
+        self.catalog.write_text('{"release_url": "https://exemplo/"}', encoding="utf-8")
+        self.book = routes.load()
 
-    def tearDown(self):
-        self._tmp.cleanup()
+    def outcome(self, **changes):
+        """O resultado com as medidas iguais à referência, menos as de `changes` ({id com _ no lugar de -: medida})."""
+        measured = {p.id: dict(p.expected) for p in self.book.pairs}
+        for id, measure in changes.items():
+            measured[id.replace("_", "-")]["there"] = measure
+        text = routes.measures_json(self.book, measured, "")
+        return alert.routes_outcome(self.catalog, lambda url: text)
 
-    def set_built_at(self, built_at):
-        self.catalog.write_text(json.dumps({"built_at": built_at}), encoding="utf-8")
+    def sync(self, **changes):
+        result, detail = self.outcome(**changes)
+        return alert.sync(self.gh, result, RUN, self.gh.now, alert.ROUTES, detail)
+
+    def slower(self, id):
+        expected = next(p for p in self.book.pairs if p.id == id).expected["there"]
+        return replace(expected, minutes=expected.minutes * 1.5)
+
+    def test_a_generation_like_the_reference_is_ok(self):
+        self.assertEqual(("ok", "as 41 rotas de referência da geração publicada estão na faixa"), self.outcome())
+
+    def test_the_detail_lists_the_changes_and_the_command_to_accept_them(self):
+        result, detail = self.outcome(foz_curitiba=self.slower("foz-curitiba"))
+        self.assertEqual("falhou", result)
+        self.assertRegex(detail, r"^- Foz do Iguaçu - Curitiba \(ida\): tempo ")
+        self.assertIn("`python scripts/routes.py accept --only foz-curitiba`", detail)
+
+    def test_without_the_measures_there_is_nothing_to_say(self):
+        """Uma release de antes das rotas, ou a rede fora: a issue fica como está e o GitHub nem é consultado."""
+        def not_found(url):
+            raise net.PermanentError("HTTP 404")
+
+        def down(url):
+            raise net.DownloadError("fora do ar")
+        for fetch in (not_found, down, lambda url: "{"):
+            self.assertEqual("nada", alert.routes_outcome(self.catalog, fetch)[0])
+        self.assertIn("fora do ar", alert.routes_outcome(self.catalog, down)[1])
+
+    def test_opens_once_follows_the_list_and_only_a_new_route_is_a_comment(self):
+        foz, rio = self.slower("foz-curitiba"), self.slower("rio-niteroi")
+        self.assertEqual("aberta", self.sync(foz_curitiba=foz))
+        [issue] = self.gh.issues.values()
+        self.assertEqual("Rotas de referência fora da faixa", issue["title"])
+        self.assertEqual("já aberta", self.sync(foz_curitiba=foz))
+        self.assertEqual("atualizada", self.sync(foz_curitiba=replace(foz, minutes=foz.minutes + 20)))  # a mesma, outro valor
+        self.assertEqual([], issue["comments"])
+        self.assertEqual("comentada", self.sync(foz_curitiba=foz, rio_niteroi=rio))
+        self.assertIn("- Rio de Janeiro - Niterói (ida)", issue["body"])
+        [comment] = issue["comments"]
+        self.assertIn("- Rio de Janeiro - Niterói (ida)", comment)
+        self.assertNotIn("Foz do Iguaçu", comment)
+        self.assertEqual("atualizada", self.sync(rio_niteroi=rio))  # Foz voltou à faixa ou foi aceita
+        self.assertNotIn("Foz do Iguaçu", issue["body"])
+        self.assertEqual("fechada", self.sync())
+        self.assertEqual("CLOSED", issue["state"])
+
+    def test_a_body_saved_with_other_line_endings_is_the_same_list(self):
+        foz = self.slower("foz-curitiba")
+        self.sync(foz_curitiba=foz)
+        [issue] = self.gh.issues.values()
+        issue["body"] = issue["body"].replace("\n", "\r\n")
+        self.assertEqual("já aberta", self.sync(foz_curitiba=foz))
+
+
+def load_script(name):
+    spec = importlib.util.spec_from_file_location(f"{name}_script", GENERATOR / "scripts" / f"{name}.py")
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    return script
+
+
+class AlertScriptTest(unittest.TestCase):
+    """scripts/alert.py, a linha de comando do job alert do gerar, com o gh falso e o relógio injetados."""
+
+    def setUp(self):
+        self.script = load_script("alert")
+        self.gh = FakeGh()
 
     def run_script(self, interval, generate, weights="skipped"):
         out = io.StringIO()
         with redirect_stdout(out):
-            self.script.main(["--interval", interval, "--generate", generate, "--weights", weights,
-                              "--run-url", RUN, "--catalog", str(self.catalog)], gh=self.gh, now=NOW)
+            self.script.main(["--interval", interval, "--generate", generate, "--weights", weights, "--run-url", RUN],
+                             gh=self.gh, now=NOW)
         return out.getvalue()
 
     def titles(self):
@@ -278,11 +383,10 @@ class ScriptTest(unittest.TestCase):
         self.assertIn("aberta", log)
         self.assertEqual(["Geração falhando"], self.titles())
 
-    def test_skipped_build_with_a_fresh_generation_only_reads_the_issue_list(self):
-        """O dia a dia: duas vezes por dia o build é pulado e a geração publicada é recente. Só lê a lista de issues
-        (uma chamada, para fechar a "Publicação parada" se ela estiver aberta); nada é aberto, comentado nem fechado."""
+    def test_skipped_build_does_not_call_gh(self):
+        """O dia a dia: duas vezes por dia o build é pulado, e nem a lista de issues é lida."""
         self.assertIn("nada", self.run_script("success", "skipped"))
-        self.assertEqual([["issue", "list"]], [c[:2] for c in self.gh.commands])
+        self.assertEqual([], self.gh.commands)
 
     def test_failed_study_opens_its_own_issue(self):
         self.run_script("success", "success", "failure")
@@ -298,45 +402,90 @@ class ScriptTest(unittest.TestCase):
         self.run_script("success", "skipped", "skipped")
         self.assertEqual([alert.WEIGHTS.title], self.titles())
 
-    def test_stale_publication_is_reported_even_when_the_build_was_skipped(self):
-        """O interval disse "ainda não", mas a geração publicada tem 14 dias: abre "Publicação parada"."""
-        self.set_built_at("2026-11-15T17:30:00Z")
-        log = self.run_script("success", "skipped")
-        self.assertEqual(["Publicação parada"], self.titles())
-        self.assertIn("aberta", log)
-
-    def test_publication_that_returns_closes_the_stale_issue(self):
-        self.gh.add(alert.STALE.title)
-        self.run_script("success", "success", "skipped")
-        self.assertEqual([], self.titles())
-
-    def test_catalog_without_the_file_says_nothing_about_staleness(self):
-        self.catalog.unlink()
-        self.run_script("success", "skipped")
-        self.assertEqual([], self.gh.commands)
-
-    def test_the_three_issues_are_independent(self):
-        self.set_built_at("2026-11-15T17:30:00Z")
-        self.run_script("failure", "skipped", "failure")
-        self.assertEqual(sorted(["Estudo dos pesos falhando", "Geração falhando", "Publicação parada"]), self.titles())
+    def test_the_issues_of_the_watch_are_not_touched(self):
+        for notice in (alert.STALE, alert.ROUTES):
+            self.gh.add(notice.title)
+        self.run_script("success", "success", "success")
+        self.assertEqual([alert.STALE.title, alert.ROUTES.title], self.titles())
 
     def test_gh_error_in_one_issue_does_not_stop_the_others(self):
-        calls = []
-
         def broken_for_generation(args):
-            calls.append(list(args))
             if "create" in args and alert.GENERATION.title in args:
                 return 1, "", "HTTP 403"
             return self.gh(args)
 
-        self.set_built_at("2026-11-15T17:30:00Z")
         out = io.StringIO()
         with redirect_stdout(out), self.assertRaises(SystemExit) as ctx:
-            self.script.main(["--interval", "failure", "--generate", "skipped", "--run-url", RUN,
-                              "--catalog", str(self.catalog)], gh=broken_for_generation, now=NOW)
+            self.script.main(["--interval", "success", "--generate", "failure", "--weights", "failure", "--run-url", RUN],
+                             gh=broken_for_generation, now=NOW)
         self.assertEqual(1, ctx.exception.code)
         self.assertIn("ERRO", out.getvalue())
-        self.assertEqual(["Publicação parada"], self.titles())  # a terceira rodou mesmo com a primeira quebrada
+        self.assertEqual(["Estudo dos pesos falhando"], self.titles())  # rodou mesmo com a primeira quebrada
+
+
+class WatchScriptTest(unittest.TestCase):
+    """scripts/watch.py, a linha de comando do workflow vigia."""
+
+    def setUp(self):
+        self.script = load_script("watch")
+        self.gh = FakeGh()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.catalog = Path(tmp.name) / "catalogo.json"
+        self.set_built_at("2026-11-29T17:30:00Z")  # recente em NOW
+        book = routes.load()
+        self.measures = routes.measures_json(book, {p.id: dict(p.expected) for p in book.pairs}, "")
+
+    def set_built_at(self, built_at):
+        self.catalog.write_text(json.dumps({"built_at": built_at, "release_url": "https://exemplo/"}), encoding="utf-8")
+
+    def run_script(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.script.main(["--run-url", RUN, "--catalog", str(self.catalog)], gh=self.gh, now=NOW,
+                             commit_date=lambda: datetime(2026, 11, 29, tzinfo=timezone.utc), fetch=lambda url: self.measures)
+        return out.getvalue()
+
+    def titles(self):
+        return sorted(i["title"] for i in self.gh.issues.values() if i["state"] == "OPEN")
+
+    def test_a_good_day_only_reads_the_issue_list(self):
+        self.assertIn("a geração publicada é de 2026-11-29T17:30:00Z (0,8 dias) -> ok", self.run_script())
+        self.assertEqual([["issue", "list"]] * 2, [c[:2] for c in self.gh.commands])
+
+    def test_a_stale_publication_opens_the_issue_with_the_day_everything_stops(self):
+        self.set_built_at("2026-11-15T17:30:00Z")
+        self.assertIn("aberta", self.run_script())
+        self.assertEqual(["Publicação parada"], self.titles())
+        [issue] = self.gh.issues.values()
+        self.assertIn("até 2027-01-28", issue["body"])
+
+    def test_a_missing_catalog_is_a_stale_publication(self):
+        self.catalog.unlink()
+        self.run_script()
+        self.assertEqual(["Publicação parada"], self.titles())
+
+    def test_a_publication_that_returns_closes_the_issue(self):
+        self.gh.add(alert.STALE.title)
+        self.run_script()
+        self.assertEqual([], self.titles())
+
+    def test_gh_error_in_one_issue_does_not_stop_the_other(self):
+        self.set_built_at("2026-11-15T17:30:00Z")
+        self.gh.add(alert.ROUTES.title)
+
+        def broken_for_stale(args):
+            return (1, "", "HTTP 403") if "create" in args else self.gh(args)
+        out = io.StringIO()
+        with redirect_stdout(out), self.assertRaises(SystemExit) as ctx:
+            self.script.main(["--run-url", RUN, "--catalog", str(self.catalog)], gh=broken_for_stale, now=NOW,
+                             commit_date=lambda: None, fetch=lambda url: self.measures)
+        self.assertEqual(1, ctx.exception.code)
+        self.assertEqual([], self.titles())  # a das rotas fechou mesmo com a outra quebrada
+
+    def test_the_last_commit_date_comes_from_git(self):
+        self.assertGreater(self.script.last_commit(), datetime(2026, 9, 1, tzinfo=timezone.utc))
+        self.assertIsNone(self.script.last_commit(self.catalog.parent))
 
 
 if __name__ == "__main__":

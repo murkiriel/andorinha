@@ -319,6 +319,11 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual(2, sum("sem valores de referência" in w for w in verdict.warnings))
         self.assertEqual([], verdict.breaks)
 
+    def test_the_ids_to_accept_are_the_ones_with_something_to_say(self):
+        b = book(pair("a", SINOP_BEFORE), pair("b", FOZ_BEFORE), pair("c", FOZ_BEFORE), pair("d", FOZ_BEFORE), pair("e", FOZ_BEFORE))
+        verdict = routes.judge(b, measured_as(b, a="No path", c=FOZ_AFTER))
+        self.assertEqual(["a", "c"], verdict.pairs)
+
     def test_a_pair_the_published_measures_do_not_have_is_skipped(self):
         b = book(pair("a", FOZ_BEFORE), pair("b", FOZ_BEFORE))
         self.assertEqual(routes.Verdict(), routes.judge(b, {"a": dict(b.pairs[0].expected)}))
@@ -366,7 +371,7 @@ class PublishedMeasuresTest(unittest.TestCase):
         for fetch in (down, lambda url: "{", lambda url: "[]"):
             measured, problem = routes.published(self.catalog, self.book, fetch)
             self.assertEqual({}, measured)
-            self.assertIn("a comparação é só com a referência", problem)
+            self.assertIn("sem as medidas da geração publicada", problem)
 
 
 class AcceptTest(unittest.TestCase):
@@ -410,7 +415,7 @@ class TableTest(unittest.TestCase):
 class CheckTest(unittest.TestCase):
     """A etapa da geração: mede, grava, compara com a publicada e escreve no log."""
 
-    def run_check(self, measured, published=None, **options):
+    def run_check(self, measured, published=None, error=None, **options):
         b = book(pair("foz", FOZ_BEFORE), *[pair(str(i), SINOP_BEFORE) for i in range(4)])
         with tempfile.TemporaryDirectory() as tmp:
             catalog, dest = Path(tmp) / "catalogo.json", Path(tmp) / routes.MEASURES_FILE
@@ -418,7 +423,7 @@ class CheckTest(unittest.TestCase):
 
             def fetch(url):
                 if published is None:
-                    raise net.PermanentError("HTTP 404")
+                    raise error or net.PermanentError("HTTP 404")
                 return routes.measures_json(b, measured_as(b, **published), "")
             out = io.StringIO()
             with mock.patch.object(routes, "measure_all", lambda tiles, reference: measured_as(b, **measured)), \
@@ -440,6 +445,11 @@ class CheckTest(unittest.TestCase):
         verdict, _ = self.run_check(gone, accepted=True)
         self.assertEqual([], verdict.breaks)
         self.assertEqual(["foz (ida): sem rota (No path) (aceito por ANDORINHA_ACCEPT_ROUTES)"], verdict.warnings)
+
+    def test_without_the_network_it_compares_with_the_reference_and_says_so(self):
+        verdict, _ = self.run_check({}, error=net.DownloadError("fora do ar"))
+        self.assertEqual((["sem as medidas da geração publicada (DownloadError: fora do ar); a comparação é só com a "
+                           "referência"], []), (verdict.warnings, verdict.breaks))
 
     def test_a_break_already_published_does_not_stop_the_next_generation(self):
         self.assertEqual([], self.run_check({"foz": "No path"}, published={"foz": "No path"})[0].breaks)
@@ -470,7 +480,9 @@ class ScriptTest(unittest.TestCase):
         return out.getvalue()
 
     def test_compares_the_published_release_without_the_engine(self):
-        self.assertIn("AVISO: foz (ida): tempo 7h25 (referência 6h31)", self.run_script("compare"))
+        out = self.run_script("compare")
+        self.assertIn("AVISO: foz (ida): tempo 7h25 (referência 6h31)", out)
+        self.assertIn("python scripts/routes.py accept --only foz\n", out)  # o id que o accept pede, pronto para copiar
 
     def test_a_break_ends_with_an_error(self):
         out = self.run_script("compare", measured=measured_as(self.book, foz="No path"), code=1)

@@ -114,10 +114,10 @@ class ArchiveTest(unittest.TestCase):
 
 class PinnedArchiveTest(unittest.TestCase):
     def test_the_pinned_release_and_hash(self):
-        """Release 2026d: o sha256 do arquivo baixado em 2026-11-11, igual ao `digest` do GitHub para o arquivo da
+        """Release 2026f: o sha256 do arquivo baixado em 2026-12-24, igual ao `digest` do GitHub para o arquivo da
         release. Trocar a release sem trocar o sha256 (ou o contrário) faz a geração parar no zip de fusos."""
-        self.assertEqual("2026d", config.TIMEZONE_RELEASE)
-        self.assertEqual("e391c92c7b90339c3afe8558082b4532b8d9afc9daad68da31f4569a1ca61034", config.TIMEZONE_SHA256)
+        self.assertEqual("2026f", config.TIMEZONE_RELEASE)
+        self.assertEqual("838b3c9161e09ee944edb64cc4d9e4d2eb3ad0a3ec3d8d6a1520a5f8f6e21ac9", config.TIMEZONE_SHA256)
 
 
 def _ready():

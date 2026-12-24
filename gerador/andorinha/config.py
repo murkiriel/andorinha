@@ -174,11 +174,14 @@ PACKAGE_WORKER_BYTES = 400_000_000
 ZSTD_LEVEL = 19
 # Fusos horários dos tiles (andorinha/timezones.py): release fixada do timezone-boundary-builder, a fonte do
 # valhalla_build_timezones. Trocar de release muda os tiles só onde uma fronteira de fuso mudou. O zip é conferido
-# pelo sha256 antes do uso: 55.874.703 bytes, baixado em 2026-11-11; o mesmo sha256 que o GitHub mostra no `digest`
-# do arquivo da release (publicada em 2026-09-16). Para trocar de release: mudar as duas linhas juntas, com o sha256
+# pelo sha256 antes do uso: 56.156.331 bytes, baixado em 2026-12-24; o mesmo sha256 que o GitHub mostra no `digest`
+# do arquivo da release (publicada em 2026-11-01). Para trocar de release: mudar as duas linhas juntas, com o sha256
 # do arquivo novo, conferido também no `digest` (gh api repos/evansiroky/timezone-boundary-builder/releases/tags/<release>).
-TIMEZONE_RELEASE = "2026d"
-TIMEZONE_SHA256 = "e391c92c7b90339c3afe8558082b4532b8d9afc9daad68da31f4569a1ca61034"
+# Da 2026d para a 2026f, medido nos tiles da geração 2026-12-20-85163dba: só 33 nós mudam de zona, 19 na divisa do
+# Ceará com Pernambuco (as duas zonas têm a mesma hora) e 14 na ilha da Trindade, que passou de São Paulo a Noronha, o
+# fuso dela no Decreto 2.784/1913.
+TIMEZONE_RELEASE = "2026f"
+TIMEZONE_SHA256 = "838b3c9161e09ee944edb64cc4d9e4d2eb3ad0a3ec3d8d6a1520a5f8f6e21ac9"
 TIMEZONE_URL = ("https://github.com/evansiroky/timezone-boundary-builder/releases/download/{release}/"
                 "timezones-with-oceans.geojson.zip")
 

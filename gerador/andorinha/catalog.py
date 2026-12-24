@@ -10,7 +10,7 @@
       "osm": {"timestamp": ..., "md5": ..., "url": ...},
       "release_url": "https://github.com/Murkiriel/andorinha/releases/download/2026-09-30-cb859dc3/",
       "attribution": "...",
-      "timezones": {"release": "2026d", "tzids": [...]},   fusos dentro dos tiles (as zonas do Brasil)
+      "timezones": {"release": "2026f", "tzids": [...]},   fusos dentro dos tiles (as zonas do Brasil)
       "base": {"file", "bytes", "sha256", "tiles", "bytes_tiles", "bbox", "bbox_tiles"},
       "states": {"GO": {"name": "Goiás", ...os mesmos campos}, ...},
       "municipalities": {...},              os arquivos de apoio por UF: contornos dos municípios e pesos da moto

@@ -292,5 +292,6 @@ class MunicipalityFilesTest(unittest.TestCase):
 
     def test_license_names_the_municipal_data(self):
         text = publishing.license_text(self.cat)
+        self.assertIn(f"sob CC BY 4.0 ({config.IBGE_MESH_LICENSE_URL})", text)
         self.assertIn("andorinha-municipios-<UF>.geojson.zst", text)
         self.assertIn("municípios", config.ATTRIBUTION)

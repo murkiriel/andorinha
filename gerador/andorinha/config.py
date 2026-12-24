@@ -70,6 +70,13 @@ IBGE_MESH_COPY = GENERATOR_DIR / "ibge_malha_uf.json"
 IBGE_MESH_COPY_SHA256 = "4435b2e0e62de6d68f5c5387e01efc31655242948ae9434b78a3b5b05582e497"
 IBGE_MESH_COPY_DATE = "2026-11-08"  # o dia em que a cópia foi baixada (vai para `sources` no catálogo)
 
+# A licença das duas malhas, em SPDX. Na nota abaixo (Malha Municipal Digital e Áreas Territoriais 2024, notas
+# metodológicas 01/2025, p. 8; lida em 2026-12-24), o IBGE põe a Malha Municipal Digital "e todos produtos e informações
+# dela derivados" sob licença compatível com a Creative Commons BY 4.0. As da API são derivadas dela: medido no mesmo dia,
+# no DF e em SE, todos os vértices das UFs e dos 76 municípios daqui são vértices da edição de 2022, com menos pontos.
+IBGE_MESH_LICENSE = "CC-BY-4.0"
+IBGE_MESH_LICENSE_URL = "https://biblioteca.ibge.gov.br/visualizacao/livros/liv102169.pdf"
+
 # Malha municipal (a mesma API, qualidade intermediária): o contorno de cada município, para os arquivos de apoio por
 # UF (andorinha/municipalities.py). Não decide em que pacote um tile entra. A geração usa só a cópia no repositório
 # (gzip -9 -n), baixada desta URL em 2026-11-14: 12.307.459 bytes abertos, 5.570 municípios, código em `codarea`. O

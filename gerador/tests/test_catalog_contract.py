@@ -102,6 +102,13 @@ class ContractShapeTest(unittest.TestCase):
         self.assertEqual(("2026-11-14", {"sha256": config.MOTORCYCLE_STATE_WEIGHTS_SHA256}),
                          (states["date"], states["checksums"]))
 
+    def test_the_licence_of_every_source_that_has_one(self):
+        """As malhas do IBGE são CC BY 4.0 (a nota metodológica dele); os pesos são do próprio gerador."""
+        self.assertEqual({"openstreetmap": "ODbL-1.0", "timezone-boundary-builder": "ODbL-1.0",
+                          "ibge-malha-uf": "CC-BY-4.0", "ibge-malha-municipios": "CC-BY-4.0"},
+                         {s["id"]: s["license"] for s in self.block["sources"] if s["license"]})
+        self.assertIn(config.IBGE_MESH_LICENSE_URL, (REPO / "README.md").read_text(encoding="utf-8"))
+
     def test_a_catalog_without_municipalities_has_no_such_sources(self):
         block = built(municipality_files={})["contract"]
         self.assertEqual(["openstreetmap", "ibge-malha-uf", "timezone-boundary-builder"], [s["id"] for s in block["sources"]])

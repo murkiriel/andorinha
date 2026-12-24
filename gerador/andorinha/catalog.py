@@ -205,7 +205,8 @@ def _sources(cat: dict, constants: Mapping[str, str]) -> list:
     if constants.get("IBGE_MESH_COPY_SHA256"):
         sources.append({"id": "ibge-malha-uf", "name": "IBGE, malha das UFs (cópia versionada no repositório)",
                         "url": constants.get("IBGE_MESH_URL"), "date": constants.get("IBGE_MESH_COPY_DATE"),
-                        "license": None, "checksums": {"sha256": constants["IBGE_MESH_COPY_SHA256"]}})
+                        "license": config.IBGE_MESH_LICENSE,
+                        "checksums": {"sha256": constants["IBGE_MESH_COPY_SHA256"]}})
     release = (cat.get("timezones") or {}).get("release")
     if release:
         same = release == constants.get("TIMEZONE_RELEASE") and constants.get("TIMEZONE_SHA256")
@@ -218,7 +219,8 @@ def _sources(cat: dict, constants: Mapping[str, str]) -> list:
         mesh, weights = municipal["mesh"], municipal["weights"]
         sources.append({"id": "ibge-malha-municipios",
                         "name": "IBGE, malha municipal (cópia versionada no repositório)", "url": mesh["url"],
-                        "date": mesh["date"], "license": None, "checksums": {"sha256": mesh["sha256"]},
+                        "date": mesh["date"], "license": config.IBGE_MESH_LICENSE,
+                        "checksums": {"sha256": mesh["sha256"]},
                         "note": "sha256 do conteúdo descompactado"})
         dates = [g["date"] for g in weights["generations"]]
         sources.append({"id": "pesos-moto-municipios",

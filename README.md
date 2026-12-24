@@ -319,7 +319,11 @@ Os **pacotes** são uma base derivada do OpenStreetMap, distribuída sob a **Ope
   (dado do IBGE, não parte do código).
 - Contornos dos municípios (arquivos de apoio): malha municipal do IBGE, guardada em
   [`gerador/ibge_malha_municipios.json.gz`](gerador/ibge_malha_municipios.json.gz) (dado do IBGE, não parte do
-  código). Os pesos da moto (a semente, em [`gerador/pesos_moto_municipios.csv`](gerador/pesos_moto_municipios.csv) e
+  código).
+- O IBGE publica essas malhas sob licença compatível com a **CC BY 4.0**
+  ([nota metodológica](https://biblioteca.ibge.gov.br/visualizacao/livros/liv102169.pdf), p. 8): cite "limites das UFs e
+  dos municípios: IBGE".
+- Os pesos da moto (a semente, em [`gerador/pesos_moto_municipios.csv`](gerador/pesos_moto_municipios.csv) e
   [`gerador/pesos_moto_estados.csv`](gerador/pesos_moto_estados.csv), e as tabelas de cada geração, que sobem na release
   ao lado dos pacotes) são calculados pelo gerador sobre os tiles, que derivam do OpenStreetMap.
 

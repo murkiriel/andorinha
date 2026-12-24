@@ -1,4 +1,3 @@
-import gzip
 import sys
 import tarfile
 import tempfile

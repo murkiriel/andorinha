@@ -19,7 +19,7 @@ import math
 import tarfile
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from . import config
 from .reference_routes import MEASURES_FILE
@@ -27,7 +27,7 @@ from .tiles import Tile, list_tiles
 from .util import file_hash
 
 
-def state_polygons(mesh: Path) -> Dict[str, object]:
+def state_polygons(mesh: Path) -> Dict[str, Any]:
     """{UF: geometria shapely} da malha do IBGE."""
     from shapely.geometry import shape
 
@@ -43,7 +43,7 @@ def state_polygons(mesh: Path) -> Dict[str, object]:
     return out
 
 
-def distribute(tiles: List[Tile], polygons: Dict[str, object],
+def distribute(tiles: List[Tile], polygons: Dict[str, Any],
                margin: float) -> Tuple[Dict[str, List[Tile]], List[Tile]]:
     """({'base': [...], 'GO': [...], ...}, tiles que não tocam nenhuma UF). O nível 0 vai inteiro para a base."""
     from shapely.geometry import box

@@ -44,7 +44,7 @@ class PinnedDependenciesTest(unittest.TestCase):
                 self.assertTrue(m, f"{name}: {line.strip()}")
                 folder = REPO / "gerador" if name == "testes.yml" else REPO  # o testes roda de dentro de gerador/
                 self.assertTrue((folder / m.group(1)).is_file(), f"{name}: {m.group(1)} não existe")
-        self.assertEqual(3, seen)  # o job weights também instala do requirements.txt
+        self.assertEqual(4, seen)  # o gerar tem dois (o job weights também), e o testes, dois
 
     def test_every_action_is_pinned_by_commit_sha(self):
         """Toda `uses:` pelo SHA de 40 caracteres do commit, com a tag exata em comentário: uma tag (`v7`) pode ser
@@ -58,6 +58,23 @@ class PinnedDependenciesTest(unittest.TestCase):
                 self.assertRegex(line, r"^\s*(- )?uses: [\w.-]+/[\w./-]+@[0-9a-f]{40}  # v\d+\.\d+\.\d+$",
                                  f"{name}: {line.strip()}")
         self.assertEqual(11, seen)
+
+
+class CheckWorkflowTest(unittest.TestCase):
+    """O workflow testes: os testes, o ruff e o mypy, com os mesmos comandos que o README manda rodar."""
+
+    COMMANDS = ("python -m unittest discover -s tests -t .", "python -m ruff check", "python -m mypy")
+
+    def test_runs_the_tests_and_the_two_checkers(self):
+        text = workflows()["testes.yml"]
+        for command in self.COMMANDS:
+            self.assertRegex(text, rf"(?m)^        run: {re.escape(command)}( -v)?$", command)
+        self.assertNotIn("continue-on-error", text)  # um apontamento do ruff ou do mypy reprova o push
+
+    def test_the_readme_has_the_same_commands(self):
+        readme = (REPO / "gerador" / "README.md").read_text(encoding="utf-8")
+        for command in self.COMMANDS:
+            self.assertRegex(readme, rf"(?m)^{re.escape(command)}(\s|$)", command)
 
 
 def job(text: str, name: str) -> str:

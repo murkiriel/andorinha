@@ -2,7 +2,6 @@
 Brasil. Cada nó do grafo leva o fuso dele, e uma rota com `date_time` responde com a hora de chegada e o fuso; quem
 usa os pacotes não precisa de arquivo nenhum a mais."""
 import json
-import os
 import subprocess
 import sys
 import tempfile

@@ -143,7 +143,7 @@ class ParseStateWeightsTest(unittest.TestCase):
             "repetida": self.GOOD + self.GOOD,
             "peso fora": f"52;GO;1.5;0.4;{OLD};3.9.1;2026-11-14\n",
             "acima do teto": f"52;GO;0.8;0.6;{OLD};3.9.1;2026-11-14\n",
-            "fora do formato": f"52;GO;0.8;0.4;ontem;3.9.1;2026-11-14\n",
+            "fora do formato": "52;GO;0.8;0.4;ontem;3.9.1;2026-11-14\n",
         }
         for message, rows in cases.items():
             with self.subTest(message), self.assertRaisesRegex(ValueError, message.strip()):
@@ -298,6 +298,7 @@ class StateDocumentTest(unittest.TestCase):
         self.assertEqual([], self.states["SP"])
         self.assertEqual("GO", municipalities.state_of("5208707"))
         self.assertIsNone(municipalities.state_of("9900001"))
+        self.assertEqual({"GO", "DF"}, municipalities.states_of(["5208707", "5201405", "5300108"]))
 
     def test_document_has_only_the_municipalities_of_the_state(self):
         doc = municipalities.state_document("GO", self.states["GO"], self.inputs)

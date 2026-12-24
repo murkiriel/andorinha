@@ -1,5 +1,6 @@
-"""Dependências travadas: o requirements.txt e o requirements-testes.txt fixam todas as dependências, transitivas
-inclusive, com o sha256 de cada arquivo, e são gerados pelo `uv` a partir dos .in. Lidos como texto: nada é instalado."""
+"""Dependências travadas: o requirements.txt, o requirements-testes.txt e o requirements-dev.txt fixam todas as
+dependências, transitivas inclusive, com o sha256 de cada arquivo, e são gerados pelo `uv` a partir dos .in. Lidos como
+texto: nada é instalado."""
 import re
 import sys
 import unittest
@@ -9,7 +10,8 @@ GENERATOR_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(GENERATOR_DIR))
 from andorinha import config  # noqa: E402
 
-PAIRS = {"requirements.in": "requirements.txt", "requirements-testes.in": "requirements-testes.txt"}
+PAIRS = {"requirements.in": "requirements.txt", "requirements-testes.in": "requirements-testes.txt",
+         "requirements-dev.in": "requirements-dev.txt"}
 
 
 def pins_in(path: Path) -> dict:

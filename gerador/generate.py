@@ -28,6 +28,7 @@ if (HERE / ".pylib").exists():
 from andorinha import (sources, catalog, config, builder, municipalities, packing, reference_routes,  # noqa: E402
                        run_record, validation, weights_tables)
 from andorinha.packing import Package  # noqa: E402
+from andorinha.util import utf8_output  # noqa: E402
 
 STAGES = ["osm", "tiles", "packages", "validate", "catalog"]
 
@@ -35,15 +36,6 @@ STAGES = ["osm", "tiles", "packages", "validate", "catalog"]
 def should_validate(from_stage: str) -> bool:
     """`--from catalog` só remonta o catálogo sobre pacotes já validados; as demais etapas validam."""
     return STAGES.index(from_stage) <= STAGES.index("validate")
-
-
-def _utf8_output() -> None:
-    # Log redirecionado para arquivo sai na codificação do Windows (cp1252) e os acentos quebram; UTF-8 sempre.
-    for stream in (sys.stdout, sys.stderr):
-        try:
-            stream.reconfigure(encoding="utf-8", errors="replace")
-        except (AttributeError, ValueError):
-            pass
 
 
 def _generate(from_stage: str, recorder: run_record.RunRecorder) -> str:
@@ -111,7 +103,7 @@ def _generate(from_stage: str, recorder: run_record.RunRecorder) -> str:
 
 
 def main() -> None:
-    _utf8_output()
+    utf8_output()
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--from", dest="from_stage", choices=STAGES, default="osm",
                     help="começa nesta etapa, reaproveitando as anteriores")

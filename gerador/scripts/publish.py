@@ -45,6 +45,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from andorinha import config, publishing  # noqa: E402
+from andorinha.util import utf8_output  # noqa: E402
 
 
 def _git(*args: str) -> subprocess.CompletedProcess:
@@ -71,11 +72,7 @@ def prune(dry_run: bool) -> None:
 
 
 def main() -> None:
-    for stream in (sys.stdout, sys.stderr):  # acentos certos também com a saída redirecionada para arquivo
-        try:
-            stream.reconfigure(encoding="utf-8", errors="replace")
-        except (AttributeError, ValueError):
-            pass
+    utf8_output()
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--release", action="store_true", help="sobe a release e grava o catalogo.json na raiz")
     ap.add_argument("--commit", action="store_true", help="commit do catalogo.json e do README (exige --release)")

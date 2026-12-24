@@ -21,7 +21,7 @@ import json
 import re
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from . import config, net, pbf_header
 from .util import file_hash
@@ -171,7 +171,7 @@ SOURCES: Dict[str, Callable[[Path, Path], Extract]] = {
 }
 
 
-def osm_extract() -> Dict[str, object]:
+def osm_extract() -> Dict[str, Any]:
     """Garante data/raw/brazil-latest.osm.pbf na versão mais nova da primeira fonte que funcionar.
     Devolve {path, url, timestamp, md5, size}; `url` diz de qual fonte (e, na Geofabrik, de qual dia) ele veio."""
     unknown = [s for s in config.OSM_SOURCES if s not in SOURCES]

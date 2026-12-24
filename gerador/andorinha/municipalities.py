@@ -51,7 +51,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, Iterable, List, Optional, Set, Tuple
 
 from . import config
 from .util import file_hash
@@ -132,6 +132,11 @@ def state_of(code: str) -> Optional[str]:
     return config.IBGE_STATE_CODES.get(code[:2])
 
 
+def states_of(codes: Iterable[str]) -> Set[str]:
+    """As UFs dos municípios de uma malha já conferida (`mesh_problem`: todo código tem UF)."""
+    return {config.IBGE_STATE_CODES[code[:2]] for code in codes}
+
+
 def mesh_problem(body: bytes) -> Optional[str]:
     """O que há de errado com a malha municipal (o GeoJSON aberto), ou None se ela tem os config.MUNICIPALITY_COUNT
     municípios, cada um com código de 7 dígitos de uma UF conhecida e um polígono, e nenhuma UF vazia.
@@ -158,7 +163,7 @@ def mesh_problem(body: bytes) -> Optional[str]:
         codes.add(code)
     if len(codes) != config.MUNICIPALITY_COUNT:
         return f"{len(codes)} municípios; o config espera {config.MUNICIPALITY_COUNT}"
-    missing = sorted(set(config.STATES) - {state_of(code) for code in codes})
+    missing = sorted(set(config.STATES) - states_of(codes))
     return f"faltam as UFs {', '.join(missing)}" if missing else None
 
 
@@ -169,7 +174,7 @@ def load_mesh() -> Dict[str, dict]:
     try:
         body = gzip.decompress(copy.read_bytes())
     except (OSError, EOFError) as e:
-        raise RuntimeError(f"a malha municipal em {copy.name} não abre ({e.__class__.__name__}: {e})")
+        raise RuntimeError(f"a malha municipal em {copy.name} não abre ({e.__class__.__name__}: {e})") from e
     sha256 = hashlib.sha256(body).hexdigest()
     if sha256 != config.IBGE_MUNICIPAL_MESH_COPY_SHA256:
         raise RuntimeError(f"{copy.name} mudou (sha256 do conteúdo {sha256}, o config espera "
@@ -208,14 +213,14 @@ def load_weights(known_codes) -> Dict[str, Weight]:
         sha256 = file_hash(copy, "sha256")
         text = copy.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as e:
-        raise RuntimeError(f"a tabela de pesos em {copy.name} não abre ({e.__class__.__name__}: {e})")
+        raise RuntimeError(f"a tabela de pesos em {copy.name} não abre ({e.__class__.__name__}: {e})") from e
     if sha256 != config.MOTORCYCLE_WEIGHTS_SHA256:
         raise RuntimeError(f"{copy.name} mudou (sha256 {sha256}, o config espera {config.MOTORCYCLE_WEIGHTS_SHA256}): "
                            "confira a tabela nova e atualize o MOTORCYCLE_WEIGHTS_SHA256 e o MOTORCYCLE_WEIGHTS_ROWS")
     try:
         weights = parse_weights(text, known_codes)
     except ValueError as e:
-        raise RuntimeError(f"a tabela de pesos em {copy.name} não serve ({e})")
+        raise RuntimeError(f"a tabela de pesos em {copy.name} não serve ({e})") from e
     if len(weights) != config.MOTORCYCLE_WEIGHTS_ROWS:
         raise RuntimeError(f"a tabela de pesos em {copy.name} tem {len(weights)} municípios; o config espera "
                            f"{config.MOTORCYCLE_WEIGHTS_ROWS}")
@@ -260,7 +265,7 @@ def load_state_weights(states) -> Dict[str, Weight]:
         sha256 = file_hash(copy, "sha256")
         text = copy.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as e:
-        raise RuntimeError(f"a tabela de pesos por estado em {copy.name} não abre ({e.__class__.__name__}: {e})")
+        raise RuntimeError(f"a tabela de pesos por estado em {copy.name} não abre ({e.__class__.__name__}: {e})") from e
     if sha256 != config.MOTORCYCLE_STATE_WEIGHTS_SHA256:
         raise RuntimeError(f"{copy.name} mudou (sha256 {sha256}, o config espera "
                            f"{config.MOTORCYCLE_STATE_WEIGHTS_SHA256}): confira a tabela nova e atualize o "
@@ -268,7 +273,7 @@ def load_state_weights(states) -> Dict[str, Weight]:
     try:
         weights = parse_state_weights(text)
     except ValueError as e:
-        raise RuntimeError(f"a tabela de pesos por estado em {copy.name} não serve ({e})")
+        raise RuntimeError(f"a tabela de pesos por estado em {copy.name} não serve ({e})") from e
     if len(weights) != config.MOTORCYCLE_STATE_WEIGHTS_ROWS:
         raise RuntimeError(f"a tabela de pesos por estado em {copy.name} tem {len(weights)} UFs; o config espera "
                            f"{config.MOTORCYCLE_STATE_WEIGHTS_ROWS}")
@@ -287,7 +292,7 @@ def check() -> Inputs:
     weights = load_weights(mesh)
     print(f"[pesos] {config.MOTORCYCLE_WEIGHTS_COPY.name}: {len(weights)} municípios com peso, "
           f"{len(mesh) - len(weights)} sem, sha256 confere")
-    state_weights = load_state_weights({state_of(code) for code in mesh})
+    state_weights = load_state_weights(states_of(mesh))
     print(f"[pesos] {config.MOTORCYCLE_STATE_WEIGHTS_COPY.name}: {len(state_weights)} UFs com peso, sha256 confere")
     return Inputs(mesh, weights, state_weights)
 
@@ -307,7 +312,7 @@ def by_state(inputs: Inputs) -> Dict[str, List[str]]:
     """{UF: códigos dos municípios dela, em ordem}, pelos dois primeiros dígitos do código do IBGE."""
     out: Dict[str, List[str]] = {state: [] for state in sorted(config.STATES)}
     for code in sorted(inputs.mesh):
-        out[state_of(code)].append(code)
+        out[config.IBGE_STATE_CODES[code[:2]]].append(code)
     return out
 
 

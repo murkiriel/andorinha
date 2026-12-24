@@ -21,6 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from andorinha import config, publishing, weights_run, weights_tables  # noqa: E402
+from andorinha.util import utf8_output  # noqa: E402
 
 
 def _csv(value: str):
@@ -60,11 +61,7 @@ def upload(args: argparse.Namespace) -> int:
 
 
 def main(argv=None) -> int:
-    for stream in (sys.stdout, sys.stderr):  # acentos certos também com a saída redirecionada para arquivo
-        try:
-            stream.reconfigure(encoding="utf-8", errors="replace")
-        except (AttributeError, ValueError):
-            pass
+    utf8_output()
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="command", required=True)
 

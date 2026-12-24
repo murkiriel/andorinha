@@ -94,9 +94,9 @@ def _sums(rows: Sequence[Row], usable: Sequence[bool], column: int) -> Tuple[int
     de viagens é o mesmo em todas as combinações, e a conta com inteiros não tem desempate por arredondamento."""
     time_sum = meters_sum = 0
     for row, ok in zip(rows, usable):
-        if ok:
-            time_sum += row[column][0]
-            meters_sum += row[column][1]
+        if ok:  # viagem usável tem rota em todas as combinações: um None aqui tem de dar erro, não virar zero
+            time_sum += row[column][0]  # type: ignore[index]
+            meters_sum += row[column][1]  # type: ignore[index]
     return time_sum, meters_sum
 
 
@@ -480,7 +480,8 @@ class Pool:
         """A `measure_fn` do estudo do estado: reparte as viagens em blocos de `chunk` entre os processos e junta as
         linhas na ordem. Passando de `deadline` (relógio de `time.time()`), cancela o que falta e levanta
         TimeoutError."""
-        def run(pairs, combos, wanted, stop):
+        def run(pairs: Sequence[Pair], combos: Sequence[Combo], wanted: Optional[Sequence[bool]],
+                stop: bool) -> List[Row]:
             blocks: List[Future] = [
                 self.executor.submit(_measure_task, list(block), list(combos),
                                      None if wanted is None else list(wanted[start:start + len(block)]), stop)

@@ -17,6 +17,7 @@ from typing import Callable, Optional, Sequence
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from andorinha import alert, config, net, reference_routes, schedule  # noqa: E402
+from andorinha.util import utf8_output  # noqa: E402
 
 
 def last_commit(repo: Path = config.REPO) -> Optional[datetime]:
@@ -31,11 +32,7 @@ def last_commit(repo: Path = config.REPO) -> Optional[datetime]:
 def main(argv: Optional[Sequence[str]] = None, gh: alert.Gh = alert.gh_real, now: Optional[datetime] = None,
          commit_date: Callable[[], Optional[datetime]] = last_commit,
          fetch: reference_routes.Fetch = net.fetch_text) -> None:
-    for stream in (sys.stdout, sys.stderr):  # acentos certos também com a saída redirecionada para arquivo
-        try:
-            stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
-        except (AttributeError, ValueError):
-            pass
+    utf8_output()
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--run-url", required=True, help="link da execução")
     ap.add_argument("--catalog", type=Path, default=config.REPO / "catalogo.json",

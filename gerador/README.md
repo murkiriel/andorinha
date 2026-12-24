@@ -13,6 +13,8 @@ Código que gera os pacotes de tiles e o `catalogo.json` a partir do extrato do 
   está no topo dos dois arquivos), com todas as dependências, transitivas inclusive, em versão fixa e com o sha256 de
   cada arquivo: o `pip` recusa um arquivo que não bata. Os testes do Actions usam `requirements-testes.txt`, gerado do
   mesmo jeito, sem o `pyvalhalla` e nas mesmas versões (`tests/test_requirements.py` confere).
+- Para mexer no código: `pip install --require-hashes -r requirements-dev.txt` traz o `ruff` (estilo, `ruff.toml`) e o
+  `mypy` (tipos, `mypy.ini`), travados do mesmo jeito. A geração não usa nenhum dos dois
 - ~25 GB de disco livre (o build confere antes de começar e para na hora se faltar; o pico medido em `data/` foi
   17,5 GB) e memória conforme as threads: pico medido de **20,3 GB com 8 threads** e **13,4 GB com 2** (a leitura
   do extrato sozinha passa de 7 GB). O build usa as threads da máquina, no máximo 8 (`ANDORINHA_THREADS` muda)
@@ -34,10 +36,13 @@ python scripts/weights.py upload --tag <build_id> --out data/pesos     # sobe o 
 python scripts/routes.py measure     # mede as rotas de referência nos tiles de data/build/ e compara
 python scripts/routes.py compare     # compara as da release publicada (não precisa dos tiles nem do Valhalla)
 python -m unittest discover -s tests -t .
+python -m ruff check
+python -m mypy
 ```
 
-Os testes também rodam no GitHub Actions a cada push e pull request (`.github/workflows/testes.yml`), sem o
-pyvalhalla e sem os dados baixados: os 3 testes que dependem deles são pulados, com o motivo no log.
+Os testes, o `ruff` e o `mypy` também rodam no GitHub Actions a cada push e pull request
+(`.github/workflows/testes.yml`), sem o pyvalhalla e sem os dados baixados: os testes que dependem deles são pulados, com
+o motivo no log.
 
 A geração inteira roda no Actions, no workflow `gerar` (`.github/workflows/gerar.yml`), **toda semana, no
 domingo**: ele dispara todo dia às 03:17 e às 09:17 de Brasília, o job `interval` pergunta ao `scripts/due.py` se a

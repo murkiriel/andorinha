@@ -44,7 +44,7 @@ class FakePool:
     def municipalities(self, items, deadline=None, on_result=None):
         self.deadline = deadline
         out = []
-        for code, geometry in items:
+        for code, _ in items:
             self.asked.append(code)
             outcome = Outcome(code, None if code in self.no_sample else (0.7, 0.3), 1024, 1000, 200, 1.5,
                               center=(0.6, 0.4))

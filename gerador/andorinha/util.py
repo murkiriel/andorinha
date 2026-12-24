@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import sys
 from pathlib import Path
 
 CHUNK = 1 << 22  # 4 MB por leitura: arquivos de GB sem carregar tudo na memória
@@ -14,3 +15,14 @@ def file_hash(path: Path, algorithm: str = "sha256") -> str:
         while chunk := f.read(CHUNK):
             h.update(chunk)
     return h.hexdigest()
+
+
+def utf8_output() -> None:
+    """A saída dos scripts em UTF-8, uma linha por vez. Redirecionada para arquivo, no Windows ela sairia em cp1252 e os
+    acentos quebrariam; no Actions, sem a linha por vez, o log inteiro só aparecia no fim, e sumia se a máquina matasse o
+    processo."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)  # type: ignore[union-attr]
+        except (AttributeError, ValueError):  # um StringIO (nos testes), ou uma saída já fechada
+            pass

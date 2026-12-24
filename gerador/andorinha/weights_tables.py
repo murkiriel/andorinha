@@ -240,7 +240,7 @@ def check(catalog_path: Optional[Path] = None, fetch: Fetch = net.fetch_text) ->
     pesos de que ela parte. Devolve as entradas e os avisos."""
     mesh = municipalities.load_mesh()
     print(f"[ibge] malha municipal: {config.IBGE_MUNICIPAL_MESH_COPY.name}, {len(mesh)} municípios, sha256 confere")
-    states = {municipalities.state_of(code) for code in mesh}
+    states = municipalities.states_of(mesh)
     texts, weights, state_weights, notes = previous_tables(mesh, states, catalog_path, fetch)
     print(f"[pesos] partem de {texts.origin}: {len(weights)} municípios com peso, {len(mesh) - len(weights)} sem, "
           f"{len(state_weights)} UFs, sha256 e formato conferem")

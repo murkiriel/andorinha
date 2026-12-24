@@ -1,5 +1,8 @@
 __pycache__/
 *.pyc
+# caches do ruff e do mypy
+.ruff_cache/
+.mypy_cache/
 # downloads, tiles e pacotes do gerador (vários GB): os pacotes vão para as releases, não para o git
 gerador/data/
 # dependências instaladas com pip --target (Pythons sem venv), ver gerador/README.md

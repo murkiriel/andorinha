@@ -1,0 +1,9 @@
+# Configuração mínima: erros de sintaxe e de nomes (E4, E7, E9, F) e o bugbear (B).
+#   python -m ruff check   (a partir de gerador/: confere tudo o que o .gitignore não esconde, testes inclusive)
+target-version = "py312"
+line-length = 120
+
+[lint]
+select = ["E4", "E7", "E9", "F", "B"]
+# zip(..., strict=True) mudaria o comportamento: há zips de tamanhos diferentes de propósito (zip(pontos, pontos[1:])).
+ignore = ["B905"]

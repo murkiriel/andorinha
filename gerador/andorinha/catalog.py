@@ -48,7 +48,7 @@ import subprocess
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, Mapping, Optional, Tuple
+from typing import Any, Dict, Mapping, Optional, Tuple
 
 from . import config, engine, municipalities, timezones
 from .municipalities import MunicipalityFile
@@ -135,7 +135,7 @@ def municipalities_entry(files: Dict[str, MunicipalityFile], build_id: str,
     }
 
 
-def build_catalog(build_id: str, osm: Dict[str, object], packages: Dict[str, Package],
+def build_catalog(build_id: str, osm: Dict[str, Any], packages: Dict[str, Package],
                   generator_commit: Optional[str] = None, generator_commit_full: Optional[str] = None,
                   municipality_files: Optional[Dict[str, MunicipalityFile]] = None,
                   weights_digests: Optional[Tuple[str, str]] = None) -> dict:
@@ -148,7 +148,7 @@ def build_catalog(build_id: str, osm: Dict[str, object], packages: Dict[str, Pac
             generator_commit_full = generator_commit
         elif not generator_commit:
             generator_commit_full = git_commit_full()
-    cat = {
+    cat: Dict[str, Any] = {
         "schema": SCHEMA,
         "build_id": build_id,
         "built_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),

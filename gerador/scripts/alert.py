@@ -16,15 +16,12 @@ from typing import Optional, Sequence
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from andorinha import alert  # noqa: E402
+from andorinha.util import utf8_output  # noqa: E402
 
 
 def main(argv: Optional[Sequence[str]] = None, gh: alert.Gh = alert.gh_real,
          now: Optional[datetime] = None) -> None:
-    for stream in (sys.stdout, sys.stderr):  # acentos certos também com a saída redirecionada para arquivo
-        try:
-            stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
-        except (AttributeError, ValueError):
-            pass
+    utf8_output()
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--interval", required=True, help="resultado do job interval")
     ap.add_argument("--generate", required=True, help="resultado do job generate")

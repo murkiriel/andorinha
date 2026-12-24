@@ -1,7 +1,7 @@
-# Testes do gerador a cada push e pull request. Só os testes: nada de gerar tiles nem publicar aqui (isso é o
-# workflow gerar, que prepara a máquina para o build do Brasil). Sem o pyvalhalla e sem os dados baixados, os testes
-# que dependem deles são pulados com o motivo no log. Actions fixadas pelo SHA do commit, com a tag em comentário, e
-# dependências do gerador/requirements-testes.txt, travado com hashes.
+# Testes do gerador, mais ruff e mypy, a cada push e pull request. Só a conferência: nada de gerar tiles nem publicar
+# aqui (isso é o workflow gerar, que prepara a máquina para o build do Brasil). Sem o pyvalhalla e sem os dados
+# baixados, os testes que dependem deles são pulados com o motivo no log. Actions fixadas pelo SHA do commit, com a tag
+# em comentário, e dependências do gerador/requirements-testes.txt e do requirements-dev.txt, travados com hashes.
 name: testes
 
 on:
@@ -25,5 +25,12 @@ jobs:
       # As do gerador sem o pyvalhalla, nas mesmas versões, travadas com hashes (gerador/requirements-testes.in).
       - name: Dependências dos testes
         run: pip install --require-hashes -r requirements-testes.txt
+      # ruff e mypy, também travados com hashes (gerador/requirements-dev.in).
+      - name: Dependências de conferência
+        run: pip install --require-hashes -r requirements-dev.txt
       - name: Testes
         run: python -m unittest discover -s tests -t . -v
+      - name: Estilo (ruff)
+        run: python -m ruff check
+      - name: Tipos (mypy)
+        run: python -m mypy

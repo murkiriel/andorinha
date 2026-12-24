@@ -16,14 +16,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from andorinha import config, schedule  # noqa: E402
+from andorinha.util import utf8_output  # noqa: E402
 
 
 def main() -> None:
-    for stream in (sys.stdout, sys.stderr):  # acentos certos também com a saída redirecionada para arquivo
-        try:
-            stream.reconfigure(encoding="utf-8", errors="replace")
-        except (AttributeError, ValueError):
-            pass
+    utf8_output()
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--catalog", type=Path, default=config.REPO / "catalogo.json",
                     help="catálogo publicado (padrão: o da raiz do repositório)")

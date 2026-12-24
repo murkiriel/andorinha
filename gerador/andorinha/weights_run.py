@@ -65,7 +65,7 @@ def _progress(done: int, total: int, started: float) -> str:
 
 def load_start_tables(plan: Plan, mesh: Dict[str, dict]):
     """(textos, pesos dos municípios, pesos dos estados) de que o estudo parte."""
-    states = {municipalities.state_of(code) for code in mesh}
+    states = municipalities.states_of(mesh)
     if plan.tables_dir is None:
         return weights_tables.seed_tables(mesh, states)
     texts = municipalities.TableTexts((plan.tables_dir / WEIGHTS_FILE).read_bytes().decode("utf-8"),
@@ -85,7 +85,7 @@ def run(plan: Plan, pool_factory: Optional[Callable] = None, actor_factory: Opti
     started = clock()
     mesh = municipalities.load_mesh()
     texts, weights, state_weights = load_start_tables(plan, mesh)
-    all_states = sorted({municipalities.state_of(code) for code in mesh})
+    all_states = sorted(municipalities.states_of(mesh))
     result = Result()
     result.selected_codes = plan.only_codes if plan.only_codes is not None \
         else weights_tables.select_batch(weights, mesh, plan.batch)

@@ -22,14 +22,11 @@ from typing import Callable, Optional, Sequence
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from andorinha import config, net, reference_routes  # noqa: E402
+from andorinha.util import utf8_output  # noqa: E402
 
 
 def main(argv: Optional[Sequence[str]] = None, fetch: Callable[[str], str] = net.fetch_text) -> None:
-    for stream in (sys.stdout, sys.stderr):  # acentos certos também com a saída redirecionada para arquivo
-        try:
-            stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
-        except (AttributeError, ValueError):
-            pass
+    utf8_output()
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("action", choices=["measure", "compare", "table", "accept"])
     ap.add_argument("--tiles", type=Path, default=config.BUILD / "valhalla_tiles", help="measure: a pasta dos tiles")

@@ -16,7 +16,10 @@ from __future__ import annotations
 import io
 import json
 import math
+import multiprocessing
+import os
 import tarfile
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -24,7 +27,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from . import config
 from .reference_routes import MEASURES_FILE
 from .tiles import Tile, list_tiles
-from .util import file_hash
+from .util import file_hash, free_memory
 
 
 def state_polygons(mesh: Path) -> Dict[str, Any]:
@@ -144,12 +147,24 @@ def clean_output(output: Path) -> None:
             old.unlink()
 
 
-def generate(tiles_dir: Path, mesh: Path, output: Path) -> Dict[str, Package]:
-    """Divide e grava todos os pacotes em `output`. Falha se algum passar do limite do GitHub Releases."""
+def worker_count(packages: int, cpus: int, memory: Optional[int]) -> int:
+    """Quantos pacotes gravar ao mesmo tempo: um por núcleo, até onde a memória livre dá (`memory`, em bytes; None quando
+    não dá para saber) e nunca mais que os pacotes."""
+    limits = [packages, cpus]
+    if memory is not None:
+        limits.append(memory // config.PACKAGE_WORKER_BYTES)
+    return max(1, min(limits))
+
+
+def generate(tiles_dir: Path, mesh: Path, output: Path, workers: int = config.PACKAGE_WORKERS) -> Dict[str, Package]:
+    """Divide e grava todos os pacotes em `output`, um processo por pacote, no máximo `workers` ao mesmo tempo (0: o que a
+    máquina comporta). Cada pacote é o mesmo `write_package` de sempre, inteiro num processo: os bytes não mudam com o
+    número de processos. Falha se algum passar do limite do GitHub Releases."""
     output.mkdir(parents=True, exist_ok=True)
     from shapely.ops import unary_union
 
-    tiles = [t for t, _ in list_tiles(tiles_dir)]
+    sizes = {t: path.stat().st_size for t, path in list_tiles(tiles_dir)}
+    tiles = list(sizes)
     polygons = state_polygons(mesh)
     packages, outside = distribute(tiles, polygons, config.STATE_MARGIN_DEG)
     boxes = {state: polygon_bbox(geom) for state, geom in polygons.items()}
@@ -157,11 +172,25 @@ def generate(tiles_dir: Path, mesh: Path, output: Path) -> Dict[str, Package]:
     if outside:
         # Sobra do recorte do extrato além da margem (vias de países vizinhos, ilhas oceânicas fora da malha).
         print(f"[pacotes] {len(outside)} tiles fora de todas as UFs ficam de fora (ex.: {outside[0].path()})")
+    names = ["base"] + sorted(k for k in packages if k != "base")
+    workers = workers or worker_count(len(names), os.cpu_count() or 1, free_memory())
+    print(f"[pacotes] {len(names)} pacotes, até {workers} ao mesmo tempo")
     out: Dict[str, Package] = {}
-    for name in ["base"] + sorted(k for k in packages if k != "base"):
-        p = write_package(name, packages[name], tiles_dir, output / f"andorinha-{name}.tar.zst", boxes[name])
-        if p.size >= config.MAX_ASSET_BYTES:
-            raise RuntimeError(f"pacote {name} tem {p.size / 1e9:.2f} GB, acima do limite do GitHub Releases")
-        print(f"[pacotes] {name:>4}: {p.tiles:5d} tiles, {p.bytes_tiles / 1e6:7.1f} MB -> {p.size / 1e6:7.1f} MB")
-        out[name] = p
-    return out
+    # `spawn`, e não o `fork` do Linux: a geração já tem uma thread (run_record.py), e um fork com threads pode travar.
+    with ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("spawn")) as pool:
+        # Os maiores primeiro: SP e MG são um quarto do trabalho, e no fim da fila deixariam os outros núcleos parados.
+        futures = [pool.submit(write_package, name, packages[name], tiles_dir, output / f"andorinha-{name}.tar.zst",
+                               boxes[name])
+                   for name in sorted(names, key=lambda name: -sum(sizes[t] for t in packages[name]))]
+        try:
+            for future in as_completed(futures):
+                p = future.result()
+                if p.size >= config.MAX_ASSET_BYTES:
+                    raise RuntimeError(f"pacote {p.name} tem {p.size / 1e9:.2f} GB, acima do limite do GitHub Releases")
+                print(f"[pacotes] {p.name:>4}: {p.tiles:5d} tiles, {p.bytes_tiles / 1e6:7.1f} MB -> "
+                      f"{p.size / 1e6:7.1f} MB")
+                out[p.name] = p
+        except BaseException:  # um pacote falhou: os que ainda não começaram nem começam
+            pool.shutdown(cancel_futures=True)
+            raise
+    return {name: out[name] for name in names}  # a ordem de sempre, e não a de quem terminou primeiro

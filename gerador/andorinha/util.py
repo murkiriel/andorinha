@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import sys
 from pathlib import Path
+from typing import Optional
 
 CHUNK = 1 << 22  # 4 MB por leitura: arquivos de GB sem carregar tudo na memória
 
@@ -15,6 +16,17 @@ def file_hash(path: Path, algorithm: str = "sha256") -> str:
         while chunk := f.read(CHUNK):
             h.update(chunk)
     return h.hexdigest()
+
+
+def free_memory() -> Optional[int]:
+    """Bytes de memória que dá para usar agora sem ir para o swap (o MemAvailable do Linux), ou None fora dele."""
+    try:
+        for line in Path("/proc/meminfo").read_text(encoding="ascii").splitlines():
+            if line.startswith("MemAvailable:"):
+                return int(line.split()[1]) * 1024
+    except (OSError, ValueError):
+        pass
+    return None
 
 
 def utf8_output() -> None:

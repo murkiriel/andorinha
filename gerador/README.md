@@ -80,11 +80,11 @@ pesos da semana (ver [Pesos da moto por município](#pesos-da-moto-por-municípi
 da mesma release. Falhar ou estourar o tempo não muda nada do que foi publicado. O repositório das releases é o do próprio
 Actions (`GITHUB_REPOSITORY`), então o mesmo workflow serve num repositório de teste e no público.
 
-Medido no Actions em 2026-09-30, na máquina de repositório privado (2 CPUs, 7,8 GB de RAM), geração completa com
-publicação: **30,5 min** — extrato 1,8 min, tiles 24,0 min com 2 threads, pacotes 4,1 min, validação 0,5 min — e
-mais 1,8 min para subir a release. Pico de 3,9 GB de RAM usada (sem contar o cache de arquivos) e 0,6 GB de swap,
-em amostras a cada 30 s; 16,0 GB de disco em `data/`. As máquinas são compartilhadas: em outras execuções do mesmo
-dia os tiles levaram de 23 a 40 min.
+Medido no Actions em 2026-12-20, na máquina de repositório público (4 CPUs, 15 GB de RAM): **39,5 min** — extrato
+1,2 min, tiles 13,7 min com 4 threads, pacotes 24,2 min, validação 0,4 min — e mais 2,2 min para subir a release. Pico
+de 6,0 GB de RAM usada (sem contar o cache de arquivos) e 1,2 GB de swap, na etapa dos tiles, em amostras a cada 30 s;
+16,2 GB de disco em `data/`. Os pacotes ainda saíam um de cada vez; ver
+[Vários pacotes ao mesmo tempo](#vários-pacotes-ao-mesmo-tempo).
 
 Cada geração grava `data/dist/geracao.json`: minutos de cada etapa, pico de disco usado em `data/` (amostrado a
 cada 20 s, para pegar os intermediários do Valhalla) e o resultado. `--from catalog` só remonta o catálogo, sem
@@ -102,7 +102,7 @@ novo, somar o download de 2,3 GB (25 min numa conexão de ~1,5 MB/s).
 | (antes de tudo) | `andorinha/municipalities.py`, `andorinha/weights_tables.py` | Confere a malha municipal do IBGE, `ibge_malha_municipios.json.gz` (cópia versionada: sha256 do conteúdo e os 5.570 municípios), e as duas tabelas de pesos da moto de que a geração parte: as da release da geração publicada (as `.proximo`, que o estudo dela devolveu, ou, sem elas, as normais, `pesos_moto_municipios.csv` e `pesos_moto_estados.csv`; conferidas pelo sha256 e pela contagem, pelo formato, pela malha e por não perderem linhas) ou, se a release não as tem ou elas não conferem, a semente do repositório (sha256 e contagem do `config.py`). A malha e a semente não vêm da rede; a tabela da release, sim (uma tentativa de download e, se falhar, a semente com um aviso). Ver [Pesos da moto por município](#pesos-da-moto-por-município) |
 | osm | `andorinha/sources.py` | Baixa o extrato do Brasil quando há versão nova e confere o md5 publicado. Fonte principal: openstreetmap.fr (se ele troca o extrato durante o download, uma vez por dia, lê o md5 de novo e baixa a versão nova uma vez). Se ele falha, a Geofabrik, por um arquivo datado (`brazil-AAMMDD.osm.pbf`, que não muda): o que o `-latest` aponta (dois redirecionamentos) e, depois, até 3 datados da listagem da pasta, do mais novo ao mais velho. O datado do dia aparece na listagem horas antes de responder (404, ou 502 no `.md5`): o `.md5` é pedido uma vez só, sem esperar, e quem não responde passa ao anterior. A data e a hora do extrato vêm do cabeçalho do próprio arquivo (`andorinha/pbf_header.py`), não do `state.txt`; se o cabeçalho não der, vale a meia-noite do dia do nome, com aviso. O log avisa e o `url` do catálogo diz de onde veio. `ANDORINHA_OSM_SOURCES` muda a ordem (no Actions, a entrada `osm_sources` do disparo manual). Extrato mais velho que 36 h no momento da geração (`OSM_MAX_AGE_HOURS`) vira nota no `geracao.json` e aviso no log ("OSM de AAAA-MM-DD, N h mais velho que o momento da geração"); não barra |
 | tiles | `andorinha/builder.py` | Roda `valhalla_build_admins` e `valhalla_build_tiles` do pyvalhalla, com 8 threads (config e executáveis vêm do `engine.py`), com o banco de fusos só do Brasil de `andorinha/timezones.py` (desde 2026-10-05; o zip da release fixada do timezone-boundary-builder é conferido pelo sha256 de `config.py` e recusado se não bater; precisa do SpatiaLite, `mod_spatialite`) |
-| packages | `andorinha/packing.py` | Divide os tiles em base (nível 0) e um pacote por UF (níveis 1 e 2), pela malha do IBGE, e grava os `.tar.zst` (zstd 19; até 2026-10-05, `.tar.gz`) |
+| packages | `andorinha/packing.py` | Divide os tiles em base (nível 0) e um pacote por UF (níveis 1 e 2), pela malha do IBGE, e grava os `.tar.zst` (zstd 19; até 2026-10-05, `.tar.gz`), um processo por pacote. Ver [Vários pacotes ao mesmo tempo](#vários-pacotes-ao-mesmo-tempo) |
 | packages | `andorinha/municipalities.py` | Grava o arquivo de apoio de cada UF, `andorinha-municipios-<UF>.geojson.zst`: o contorno de cada município (malha municipal do IBGE), o peso do perfil de moto dele e, no cabeçalho, o peso do estado, e grava ao lado as duas tabelas de pesos de que partiu. O estudo dos pesos não roda aqui, e sim no job `weights`, depois; ver [Pesos da moto por município](#pesos-da-moto-por-município) |
 | weights (job à parte, depois da publicação) | `andorinha/weights_study.py`, `andorinha/weights_run.py`, `andorinha/weights_tables.py`, `scripts/weights.py` | `study`: baixa a release recém-publicada, escolhe o lote da semana (600 municípios e 1 estado de linha mais velha), refaz os pesos com o Valhalla (4 processos no Actions) e grava as tabelas `.proximo` e o `pesos_proximo.json`. `upload`: sobe esses três arquivos na mesma release, sem mexer em mais nada dela |
 | validate | `andorinha/validation.py` | 33 rotas, cada uma só com a base e as UFs dela instaladas, comparadas com a rota do Brasil inteiro. O foco é a moto, com 30: uma dentro de cada UF (capital -> cidade de 25 a 140 km), duas entre UFs vizinhas e Porto Alegre -> Fortaleza só com os pacotes das pontas. Carro, bicicleta e a pé têm uma rota curta cada, dentro de uma UF. Leva ~1 min |
@@ -170,6 +170,16 @@ atualizou o leitor. Por isso cada UF tem um arquivo à parte na release, descrit
 
 **Pacotes reproduzíveis.** Ordem fixa e datas zeradas no `.tar` (o zstd não guarda nome nem data): os mesmos tiles
 geram o mesmo arquivo, byte a byte, e o mesmo sha256.
+
+<a id="vários-pacotes-ao-mesmo-tempo"></a>
+**Vários pacotes ao mesmo tempo** (desde 2026-12-24). Com o zstd 19, compactar os 28 pacotes um a um passou a ser a etapa
+mais longa da geração (24,2 dos 39,5 min de 2026-12-20, num núcleo só). Agora cada pacote é gravado inteiro num processo
+próprio, os maiores primeiro, e são tantos ao mesmo tempo quantos forem os núcleos, até onde a memória livre dá 400 MB a
+cada um; `ANDORINHA_PACKAGE_WORKERS` fixa o número. Os bytes não dependem disso: com 4 processos, os 28 pacotes montados
+dos tiles da geração `2026-12-20-85163dba` saíram com o mesmo sha256 dos publicados. As várias threads do
+próprio zstd num pacote só ficaram de fora: mudam os bytes (conferido no de SE). Memória medida: 141 MB no maior processo
+(SP) e 64 MB no principal. Tempo, numa máquina dividida com outros trabalhos pesados: 9 pacotes em 184,7 s com um processo
+e 116,2 s com quatro; os 28, em 465 s com quatro (27 min de processador). O ganho no Actions só a próxima geração mede.
 
 **GitHub Releases, não git.** Os pacotes são binários de centenas de MB que mudam por inteiro a cada geração.
 No git, o histórico incharia a cada geração. Cada geração vira uma release (`build_id` = data + md5 do extrato), e o repositório guarda

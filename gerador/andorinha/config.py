@@ -165,6 +165,10 @@ ACCEPT_ROUTES = os.environ.get("ANDORINHA_ACCEPT_ROUTES") == "1"
 
 # O GitHub Releases recusa arquivo a partir de 2 GiB; esta é a trava, com folga.
 MAX_ASSET_BYTES = 1_900_000_000
+# Pacotes gravados ao mesmo tempo, um processo para cada (andorinha/packing.py): 0 é um por núcleo, até onde a memória
+# livre dá PACKAGE_WORKER_BYTES a cada um (o maior, o de SP, usou 141 MB). ANDORINHA_PACKAGE_WORKERS fixa o número.
+PACKAGE_WORKERS = int(os.environ.get("ANDORINHA_PACKAGE_WORKERS") or 0)
+PACKAGE_WORKER_BYTES = 400_000_000
 # Nível do .tar.zst de cada pacote. O 19 com a janela padrão (8 MB) dá ~15% menos que o .tar.gz; níveis maiores
 # e janelas maiores quase não ganham (medido em 2026-10-05) e pedem mais memória para descompactar no celular.
 ZSTD_LEVEL = 19

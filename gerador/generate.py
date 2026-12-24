@@ -96,16 +96,15 @@ def _generate(from_stage: str, recorder: run_record.RunRecorder) -> str:
         print("[gerar] AVISO: --from catalog não valida os pacotes; o catálogo sai sobre a validação anterior")
 
     with recorder.stage("catalog"):
-        build_id = catalog.build_id(datetime.now(timezone.utc).strftime("%Y-%m-%d"), osm["md5"])
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        build_id = catalog.build_id(today, osm["md5"])
         cat = catalog.build_catalog(build_id, osm, generated, municipality_files=municipal,
                                     weights_digests=municipalities.table_digests(config.DIST))
         catalog.save(cat, config.DIST / "catalogo.json")
-        # Pesos calculados com tiles de outra geração não param a geração: o catálogo diz de qual, por UF, e a nota
-        # vai para o geracao.json. No log é só `nota`, não AVISO: o desenho entrega os pesos uma geração depois, então
-        # isto é o normal de toda geração (o estudo parado tem a issue própria).
         in_catalog = {state: f for state, f in municipal.items() if state in generated}
-        for note in municipalities.generation_notes(in_catalog, build_id, config.VALHALLA_VERSION):
-            print(f"[gerar] nota: {note}")
+        print(f"[gerar] {municipalities.weights_summary(in_catalog)}")
+        for note in municipalities.weights_warnings(in_catalog, config.VALHALLA_VERSION, today):
+            print(f"[gerar] AVISO: {note}")
             recorder.notes.append(note)
     total = sum(p.size for p in generated.values())
     return f"geração {build_id}: {len(generated)} pacotes, {total / 1e9:.2f} GB compactados"

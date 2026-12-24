@@ -473,7 +473,7 @@ class RealStateFilesTest(unittest.TestCase):
                          municipalities.all_state_generations(self.files))
 
 
-class GenerationNotesTest(unittest.TestCase):
+class WeightsAgeTest(unittest.TestCase):
     def files(self):
         from andorinha.municipalities import MunicipalityFile
         old = {"tiles_build_id": OLD, "valhalla_version": "3.9.1", "date": "2026-11-14", "count": 2}
@@ -487,40 +487,41 @@ class GenerationNotesTest(unittest.TestCase):
                                      "valhalla_version": version, "date": "2026-11-14"}
         return files
 
-    def test_state_weights_of_another_generation_are_a_note_too(self):
-        notes = municipalities.generation_notes(self.with_state_weights(), NEW, "3.9.1")
-        self.assertEqual(2, len(notes))  # o dos municípios e o dos estados
-        self.assertIn("pesos de 1 estados calculados com os tiles da geração " + OLD, notes[1])
-
-    def test_state_weights_of_this_generation_have_no_note(self):
-        self.assertEqual([], municipalities.generation_notes(self.with_state_weights(), OLD, "3.9.1"))
-
-    def test_state_weights_of_another_valhalla_are_noted(self):
-        notes = municipalities.generation_notes(self.with_state_weights(version="3.8.0"), OLD, "3.9.1")
-        self.assertEqual(1, len(notes))
-        self.assertIn("estados calculados com o Valhalla 3.8.0", notes[0])
-
     def test_country_summary_adds_the_states(self):
         self.assertEqual([{"tiles_build_id": OLD, "valhalla_version": "3.9.1", "date": "2026-11-14", "count": 3},
                           {"tiles_build_id": NEW, "valhalla_version": "3.9.1", "date": "2026-11-15", "count": 1}],
                          municipalities.all_generations(self.files()))
 
-    def test_weights_of_another_generation_are_a_note_not_an_error(self):
-        notes = municipalities.generation_notes(self.files(), NEW, "3.9.1")
-        self.assertEqual(1, len(notes))
-        self.assertIn(OLD, notes[0])
-        self.assertIn("3 municípios (2 UFs)", notes[0])
+    def test_weights_of_other_generations_are_one_line_and_not_a_warning(self):
+        """O normal de toda geração: cada uma refaz um lote, que só entra na seguinte. Eram dez notas por geração."""
+        files = {**self.files(), "DF": self.with_state_weights()["DF"]}
+        self.assertEqual("pesos da moto calculados em gerações anteriores: municípios, 4 de 2026-11-14 a 2026-11-15; "
+                         "estados, 1 de 2026-11-14", municipalities.weights_summary(files))
+        self.assertEqual([], municipalities.weights_warnings(files, "3.9.1", "2026-11-22"))
 
-    def test_weights_of_this_generation_have_no_note(self):
+    def test_thousands_and_a_state_without_weights(self):
+        files = self.files()
+        files["GO"].generations[0]["count"] = 5564
+        self.assertEqual("pesos da moto calculados em gerações anteriores: municípios, 5.566 de 2026-11-14 a 2026-11-15; "
+                         "estados, 0", municipalities.weights_summary(files))
+
+    def test_another_valhalla_is_a_warning(self):
+        self.assertEqual(["pesos de 1 municípios calculados com o Valhalla 3.9.1; os tiles desta geração são do 3.10.0"],
+                         municipalities.weights_warnings({"DF": self.files()["DF"]}, "3.10.0", "2026-11-22"))
+        self.assertEqual(["pesos de 1 estados calculados com o Valhalla 3.8.0; os tiles desta geração são do 3.9.1"],
+                         municipalities.weights_warnings(self.with_state_weights(version="3.8.0"), "3.9.1", "2026-11-22"))
+
+    def test_weights_that_stopped_being_renewed_are_a_warning(self):
+        """Três semanas sem nenhum lote novo: dois seguidos se perderam. Um só perdido, mesmo com a geração atrasada
+        até a véspera da seguinte, não chega lá (14 dias mais 6)."""
+        self.assertEqual([], municipalities.weights_warnings(self.files(), "3.9.1", "2026-12-05"))
+        [note] = municipalities.weights_warnings(self.files(), "3.9.1", "2026-12-06")
+        self.assertIn("os pesos dos municípios não são refeitos desde 2026-11-15", note)
+
+    def test_same_generation(self):
         files = {"DF": self.files()["DF"]}
-        self.assertEqual([], municipalities.generation_notes(files, OLD, "3.9.1"))
         self.assertTrue(municipalities.same_generation(files["DF"].generations, OLD))
         self.assertFalse(municipalities.same_generation(files["DF"].generations, NEW))
-
-    def test_another_valhalla_is_noted_too(self):
-        notes = municipalities.generation_notes({"DF": self.files()["DF"]}, OLD, "3.10.0")
-        self.assertEqual(1, len(notes))
-        self.assertIn("Valhalla 3.9.1", notes[0])
 
 
 if __name__ == "__main__":

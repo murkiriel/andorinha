@@ -16,8 +16,9 @@ Três entradas, conferidas antes do extrato e dos tiles:
 - a tabela de pesos por estado (config.MOTORCYCLE_STATE_WEIGHTS_COPY): o mesmo, com uma linha para cada UF da malha.
 
 Cada linha das tabelas diz com que geração de tiles, com que Valhalla e em que dia aquele município (ou estado) foi
-calculado: as tabelas podem ser refeitas aos pedaços. O catálogo resume isso por UF (`generations`), e `generation_notes` avisa, sem
-parar a geração, quando há pesos calculados com tiles de outra geração.
+calculado: as tabelas são refeitas aos pedaços, e o normal é um peso vir de tiles de uma geração anterior. O catálogo
+resume isso por UF (`generations`), o log diz em uma linha (`weights_summary`), e só o que foge disso é aviso
+(`weights_warnings`), sem parar a geração.
 
 O arquivo de uma UF (GeoJSON, longitude primeiro, como manda o formato):
 
@@ -48,6 +49,7 @@ import io
 import json
 import re
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -57,6 +59,7 @@ from .util import file_hash
 FORMAT_VERSION = 1
 FILE_NAME = "andorinha-municipios-{state}.geojson.zst"
 FILE_GLOB = "andorinha-municipios-*.geojson.zst"
+STALE_DAYS = 21  # toda semana um lote é refeito e entra na geração seguinte (7 dias): com 21, dois se perderam
 INDEX_FILE = "municipios.json"  # o que a etapa `packages` gravou, para --from validate e --from catalog
 WEIGHTS_FILE = config.MOTORCYCLE_WEIGHTS_COPY.name              # as tabelas de pesos que a geração usou, na release
 STATE_WEIGHTS_FILE = config.MOTORCYCLE_STATE_WEIGHTS_COPY.name  # ao lado dos arquivos de apoio
@@ -443,25 +446,31 @@ def same_generation(generations_: List[dict], build_id: str) -> bool:
     return all(g["tiles_build_id"] == build_id for g in generations_)
 
 
-def generation_notes(files: Dict[str, MunicipalityFile], build_id: str, valhalla_version: str) -> List[str]:
-    """Os avisos de uma geração `build_id` sobre a idade dos pesos (vazio = todos são dos tiles dela). Não é motivo
-    para parar: o estudo dos pesos não roda a cada geração, e o catálogo diz de que geração cada UF tem os pesos."""
+def _span(generations_: List[dict]) -> str:
+    """"5.565 de 2026-11-14 a 2026-12-13": quantos pesos, e do dia mais velho ao mais novo."""
+    count = f"{sum(g['count'] for g in generations_):,}".replace(",", ".")
+    dates = sorted(g["date"] for g in generations_)
+    return f"{count} de {dates[0]}" + (f" a {dates[-1]}" if dates[-1] != dates[0] else "") if dates else "0"
+
+
+def weights_summary(files: Dict[str, MunicipalityFile]) -> str:
+    """Os pesos desta geração em uma linha, para o log. O normal é virem de tiles de gerações anteriores (cada uma refaz
+    um lote, que só entra na seguinte): não é aviso, e o detalhe, por UF, fica no catálogo."""
+    return (f"pesos da moto calculados em gerações anteriores: municípios, {_span(all_generations(files))}; estados, "
+            f"{_span(all_state_generations(files))}")
+
+
+def weights_warnings(files: Dict[str, MunicipalityFile], valhalla_version: str, today: str) -> List[str]:
+    """O que não é normal nos pesos em `today` (AAAA-MM-DD): calculados com outro Valhalla que o dos tiles, ou sem
+    nenhum lote novo há `STALE_DAYS` dias ou mais. Não é motivo para parar."""
     notes = []
-    for g in all_generations(files):
-        if g["tiles_build_id"] != build_id:
-            states = sorted(s for s, f in files.items()
-                            if any(x["tiles_build_id"] == g["tiles_build_id"] for x in f.generations))
-            notes.append(f"pesos de {g['count']} municípios ({len(states)} UFs) calculados com os tiles da geração "
-                         f"{g['tiles_build_id']} (Valhalla {g['valhalla_version']}, em {g['date']}), não com os da "
-                         f"{build_id}")
-        if g["valhalla_version"] != valhalla_version:
-            notes.append(f"pesos de {g['count']} municípios calculados com o Valhalla {g['valhalla_version']}; os "
-                         f"tiles desta geração são do {valhalla_version}")
-    for g in all_state_generations(files):
-        if g["tiles_build_id"] != build_id:
-            notes.append(f"pesos de {g['count']} estados calculados com os tiles da geração {g['tiles_build_id']} "
-                         f"(Valhalla {g['valhalla_version']}, em {g['date']}), não com os da {build_id}")
-        if g["valhalla_version"] != valhalla_version:
-            notes.append(f"pesos de {g['count']} estados calculados com o Valhalla {g['valhalla_version']}; os tiles "
-                         f"desta geração são do {valhalla_version}")
+    for what, generations_ in (("municípios", all_generations(files)), ("estados", all_state_generations(files))):
+        for version in sorted({g["valhalla_version"] for g in generations_} - {valhalla_version}):
+            count = sum(g["count"] for g in generations_ if g["valhalla_version"] == version)
+            notes.append(f"pesos de {count} {what} calculados com o Valhalla {version}; os tiles desta geração são do "
+                         f"{valhalla_version}")
+        newest = max((g["date"] for g in generations_), default=today)
+        if date.fromisoformat(today) - date.fromisoformat(newest) >= timedelta(days=STALE_DAYS):
+            notes.append(f"os pesos dos {what} não são refeitos desde {newest}: o estudo semanal deixou de entrar nas "
+                         "gerações (ver a issue \"Estudo dos pesos falhando\" e as tabelas .proximo da release)")
     return notes

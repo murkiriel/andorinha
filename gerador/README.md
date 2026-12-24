@@ -371,12 +371,14 @@ As rotas rodam nos mesmos processos do lote de municípios; o sorteio, no proces
 saiu com `use_trails` 0,4 em todas as UFs e `use_highways` de 0,4 (AP) a 0,9 (DF, MT, PR, RS e TO).
 
 **Uma tabela mais velha que os tiles não para a geração.** Mesmo com o estudo em lotes, os pesos de quase todos os
-municípios são de tiles de uma geração anterior (até 10 semanas atrás, e os estados, até 27). A geração segue, o catálogo
-diz de qual geração são os pesos de cada UF (`generations`, e `same_generation` falso; o mesmo dentro de
-`state_weights`) e as notas, uma para os municípios e uma para os estados, vão para as `notes` do `geracao.json` (e
-para o log como `nota:`, sem `AVISO`: com o desenho de entregar os pesos uma geração depois, isso é o normal, e um
-aviso fixo em toda geração é ruído; o que de fato quebra, como o estudo parar, tem a issue própria). Os pesos de uma geração só se refazem com os tiles dela, então um peso tem sempre a idade do lote em que
-foi calculado.
+municípios são de tiles de uma geração anterior (até 10 semanas atrás, e os estados, até 27): os pesos de uma geração só
+se refazem com os tiles dela, então um peso tem sempre a idade do lote em que foi calculado. Isso é o normal, e o log diz
+em uma linha ("pesos da moto calculados em gerações anteriores: municípios, 5.565 de 2026-11-14 a 2026-12-13; estados,
+27 de 2026-11-14 a 2026-12-13"). O catálogo diz de qual geração são os pesos de cada UF (`generations`, e
+`same_generation` falso; o mesmo dentro de `state_weights`). Até 2026-12-20 cada geração de origem virava uma nota no log
+e no `geracao.json`: já eram dez, e iam até 37 com a rotação completa. Agora só há nota, com `AVISO` no log, para o que
+foge do normal: pesos calculados com outro Valhalla, ou nenhum lote novo há três semanas (dois seguidos perdidos: o
+estudo falhou, ou as tabelas dele deixaram de servir).
 
 Tamanhos dos arquivos de apoio, medidos em 2026-11-14, já com o peso do estado (kB compactados): AC 17, AL 14, AM 115,
 AP 22, BA 139, CE 51, DF 1, ES 24, GO 116, MA 76, MG 285, MS 60, MT 135, PA 128, PB 35, PE 36, PI 47, PR 114, RJ 24,

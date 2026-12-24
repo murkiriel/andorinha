@@ -222,14 +222,13 @@ class MunicipalitiesInTheGenerationTest(unittest.TestCase):
                          [g["tiles_build_id"] for g in cat["municipalities"]["states"]["GO"]["generations"]])
         # no registro da execução e no log
         self.assertEqual("ok", record["result"])
-        self.assertEqual(2, len(record["notes"]))  # os pesos dos municípios e os dos estados
-        self.assertIn(WEIGHTS_BUILD_ID, record["notes"][0])
-        self.assertIn("pesos de 2 estados", record["notes"][1])
+        # os pesos do exemplo são de 2026-11-14: só viram nota porque estão há mais de três semanas sem renovar
+        self.assertEqual(["os pesos dos municípios não são refeitos desde 2026-11-14",
+                          "os pesos dos estados não são refeitos desde 2026-11-14"],
+                         [note.split(":")[0] for note in record["notes"]])
         self.assertIs(False, cat["municipalities"]["states"]["GO"]["state_weights"]["same_generation"])
-        # no log é nota, não AVISO: o normal de toda geração, que entrega os pesos uma geração depois
-        self.assertIn("nota: pesos de 2 estados", log.getvalue())
-        self.assertIn("nota: pesos de 4 municípios (2 UFs)", log.getvalue())
-        self.assertNotIn("AVISO: pesos de", log.getvalue())
+        self.assertIn("[gerar] pesos da moto calculados em gerações anteriores: municípios, 4 de 2026-11-14; estados, 2 de "
+                      "2026-11-14\n", log.getvalue())
 
 
 if __name__ == "__main__":

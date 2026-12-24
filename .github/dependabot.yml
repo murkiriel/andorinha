@@ -1,0 +1,29 @@
+# Avisa das versões novas por pull request: uma vez por mês e tudo junto por tipo. O projeto anda sozinho, e um pull
+# request por pacote e por semana só faria barulho. Nada entra sem os testes passarem e sem alguém aceitar.
+#
+# O que olhar em cada um:
+# - Python: os requirements travados saem refeitos pelo uv, com os hashes. O da geração e o dos testes mudam juntos (um
+#   teste confere). Um shapely novo pode mudar em que pacote cai um tile: compare a divisão antes de aceitar. Um
+#   zstandard novo pode mudar os bytes de todos os pacotes sem mudar o conteúdo.
+# - O pyvalhalla fica de fora: a versão dele é a dos tiles, e a regra de quando trocá-la está no VALHALLA_VERSION
+#   (gerador/andorinha/config.py).
+# - Actions: o SHA e a etiqueta em comentário mudam juntos em todos os workflows.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: uv   # é o uv que gera os requirements travados (o comando está no topo de cada um)
+    directory: /gerador
+    schedule:
+      interval: monthly
+    ignore:
+      - dependency-name: pyvalhalla
+    groups:
+      python:
+        patterns: ["*"]

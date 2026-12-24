@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 GENERATOR_DIR = Path(__file__).resolve().parent.parent
+REPO = GENERATOR_DIR.parent
 sys.path.insert(0, str(GENERATOR_DIR))
 from andorinha import config  # noqa: E402
 
@@ -75,6 +76,25 @@ class LockedRequirementsTest(unittest.TestCase):
     def test_pyvalhalla_is_the_pinned_valhalla(self):
         self.assertEqual(config.VALHALLA_VERSION, pins_in(GENERATOR_DIR / "requirements.in")["pyvalhalla"])
         self.assertEqual(config.VALHALLA_VERSION, locked(GENERATOR_DIR / "requirements.txt")["pyvalhalla"][0])
+
+
+class DependabotTest(unittest.TestCase):
+    """O .github/dependabot.yml olha as pastas onde as dependências estão, e o motor fica fora da rotina."""
+
+    MANIFESTS = {"github-actions": ".github/workflows", "uv": "requirements.in"}
+
+    def setUp(self):
+        self.text = (REPO / ".github" / "dependabot.yml").read_text(encoding="utf-8")
+
+    def test_every_kind_of_dependency_is_watched_where_it_lives(self):
+        watched = dict(re.findall(r"package-ecosystem: (\S+).*\n\s+directory: (\S+)\n", self.text))
+        self.assertEqual(set(self.MANIFESTS), set(watched))
+        for kind, folder in watched.items():
+            self.assertTrue((REPO / folder.strip("/") / self.MANIFESTS[kind]).exists(), f"{kind}: {folder}")
+
+    def test_the_engine_is_not_a_routine_update(self):
+        """A versão do pyvalhalla é a dos tiles (config.VALHALLA_VERSION): quem lê os pacotes vem antes."""
+        self.assertRegex(self.text, r"ignore:\n\s+- dependency-name: pyvalhalla\n")
 
 
 if __name__ == "__main__":

@@ -123,12 +123,13 @@ confira se cada ponto cai numa UF instalada e, se não cair, peça o pacote dela
 
 | Andorinha | Valhalla | Bibliotecas que leem |
 |---|---|---|
-| gerações atuais | **3.9.1** | `valhalla_service` 3.9.1, `pyvalhalla` 3.9.1, [`valhalla-mobile`](https://github.com/Rallista/valhalla-mobile) 0.6.4 (Android e iOS) |
+| gerações atuais | **3.9.1** | `valhalla_service` e `pyvalhalla` 3.9.1 ou mais novos da série 3.9, [`valhalla-mobile`](https://github.com/Rallista/valhalla-mobile) 0.6.4 (Valhalla 3.9.1) ou mais novo da mesma série (Android e iOS) |
 | gerações anteriores à troca | série 3.6 | `valhalla-mobile` 0.6.3 |
 
-Os tiles precisam ser lidos pela versão do Valhalla que os gerou: o formato muda entre versões. A versão de cada
-geração está no campo `valhalla_version` do `catalogo.json`: confira antes de baixar e recuse uma geração de
-versão diferente da do seu motor.
+**O seu motor nunca pode ser mais velho que os tiles**, e tem de ser da mesma série: o formato muda entre versões. A versão
+de cada geração está no campo `valhalla_version` do `catalogo.json`: confira antes de baixar e recuse uma geração mais nova
+que o seu motor ou de outra série. O Valhalla não faz isso sozinho: abre o tile e, no máximo, escreve um aviso no log. Um
+motor mais novo da mesma série lê (com o 3.9.3, as rotas de referência destes pacotes saem idênticas).
 
 Os pacotes passaram da série 3.6 para a 3.9 na geração `2026-11-09-c17dff60`, para acompanhar o `valhalla-mobile`
 0.6.4 (de 2026-10-06), o primeiro a embutir a série 3.9. O formato do tile mudou nessa troca: os pacotes novos não servem para um motor da série 3.6 (como o
@@ -355,7 +356,8 @@ caracteres do md5 (`c17dff60` nas gerações publicadas em 2026-11-11).
 **Andorinha** publishes ready-to-use **Valhalla routing tiles for Brazil**, rebuilt every week (on Sunday) from
 OpenStreetMap and split into a base pack (the country's highways) plus one pack per state. Download the base and the
 states you need, extract them into one folder and point Valhalla's `mjolnir.tile_dir` at it. Tiles are built with
-Valhalla **3.9.1** and must be read by that version (e.g. `valhalla-mobile` 0.6.4 on Android/iOS; 0.6.3 ships Valhalla 3.6 and cannot read them). All packs in a folder
+Valhalla **3.9.1** and must be read by that version or a newer one of the 3.9 series, never by an older one (e.g.
+`valhalla-mobile` 0.6.4 or newer on Android/iOS; 0.6.3 ships Valhalla 3.6 and cannot read them). All packs in a folder
 must share the same `build_id`. The base pack only links the middle of a trip: origin, destination and stops need
 their state pack installed. The catalogue `bbox` is WGS84, latitude first (`[lat_min, lon_min, lat_max, lon_max]`,
 unlike GeoJSON). Each state also has an optional support file (`andorinha-municipios-<UF>.geojson.zst`, outside the

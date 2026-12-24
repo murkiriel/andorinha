@@ -133,11 +133,19 @@ Módulos de apoio:
 
 ## Decisões e medições
 
-**Versão do Valhalla fixada em 3.9.1.** O formato do tile muda entre versões (o cabeçalho mudou na 3.8), e os
-tiles precisam ser lidos pelo mesmo Valhalla que os gerou. 3.9.1 é a versão embutida no `valhalla-mobile` 0.6.4,
-a biblioteca Android e iOS (de 2026-10-06; até a troca, os pacotes eram da 3.6.3, a do `valhalla-mobile` 0.6.3). O `builder.py` recusa rodar com outra versão do pyvalhalla instalada. Para trocar:
-mude `VALHALLA_VERSION` e o `requirements.in` juntos, gere o `requirements.txt` de novo (o comando está no topo
-dele), gere tudo de novo e publique como geração nova.
+**Versão do Valhalla fixada em 3.9.1.** A regra: **o motor de quem usa nunca pode ser mais velho que os tiles**. Um motor
+mais novo da mesma série lê: o 3.9.3 sobre os tiles 3.9.1 da geração `2026-12-20-85163dba` deu as rotas de referência
+idênticas (81 de 81, em 2026-12-24). Um mais velho encontra no tile valores que não conhece (a 3.9.2, por exemplo, criou um
+tipo novo de via, `kCycleStreet`), e nada o para: ao abrir um tile, o Valhalla só compara o primeiro número da versão, e a
+diferença vira uma linha no log. Quem tem de recusar é quem baixa, pelo `valhalla_version` do catálogo.
+
+A 3.9.1 é a do `valhalla-mobile` 0.6.4, a biblioteca Android e iOS (de 2026-10-06; até a troca, os pacotes eram da 3.6.3, a
+do 0.6.3); as 0.6.5 e 0.6.6 já embutem a 3.9.2. **Para subir**, duas condições: o `valhalla-mobile` embutir a 3.9.3 ou mais
+nova (não existe `pyvalhalla` 3.9.2 no PyPI, então o próximo passo do gerador é a 3.9.3), e essa biblioteca já estar nos
+aparelhos de quem usa os pacotes, não só publicada. Quem usa baixa tudo de novo: vale juntar com outra mudança dos tiles. Na
+troca, mude `VALHALLA_VERSION`, o que vem com ela no `config.py` e o `requirements.in` juntos, gere o `requirements.txt` de
+novo (o comando está no topo dele), gere tudo de novo e publique como geração nova. O `builder.py` recusa rodar com outra
+versão do pyvalhalla instalada.
 
 **8 threads, não todas.** Numa máquina Windows de 16 threads, o `valhalla_build_tiles` com todas caiu duas vezes
 sem escrever nada no log (código `0xC0000409`), com o Brasil e com o DF, no Valhalla 3.6.3 e no 3.8.3. Com 8

@@ -11,19 +11,23 @@ RAW = DATA / "raw"        # extrato do OpenStreetMap
 BUILD = DATA / "build"    # tiles soltos e bancos auxiliares do Valhalla
 DIST = DATA / "dist"      # pacotes .tar.zst e o catalogo.json desta geração
 
-# Versão do Valhalla que gera os tiles. TEM de ser a mesma do motor que vai lê-los: o formato do tile muda entre
-# versões (o cabeçalho mudou na 3.8). 3.9.1 é a embutida no valhalla-mobile 0.6.4 (2026-10-06), a biblioteca
-# Android/iOS; até a troca, era a 3.6.3, a do valhalla-mobile 0.6.3.
-# Trocar aqui = gerar tudo de novo e publicar como geração nova, com a versão nova no catálogo.
+# Versão do Valhalla que gera os tiles. A regra: o motor que vai lê-los NUNCA pode ser mais velho que ela.
+# - Um motor mais novo da mesma série lê: o 3.9.3 sobre os tiles 3.9.1 da geração 2026-12-20-85163dba deu as rotas de
+#   referência idênticas (81 de 81, medido em 2026-12-24).
+# - Um mais velho encontra no tile valores que não conhece (a 3.9.2 criou o uso kCycleStreet), e ninguém o para: ao abrir
+#   um tile, o Valhalla só compara o primeiro número da versão, e a diferença é uma linha no log, não um erro.
+# Hoje: 3.9.1, a do valhalla-mobile 0.6.4 (2026-10-06), a biblioteca Android/iOS. As 0.6.5 e 0.6.6 já embutem a 3.9.2.
+# Para subir: não existe pyvalhalla 3.9.2 no PyPI, então o próximo passo é a 3.9.3, e só quando o valhalla-mobile embutir a
+# 3.9.3 ou mais nova E essa biblioteca já estiver nos aparelhos de quem usa os pacotes, não só publicada. Trocar aqui =
+# gerar tudo de novo e publicar com a versão nova no catálogo; quem usa baixa tudo outra vez.
 VALHALLA_VERSION = "3.9.1"
 
 # Quem lê estes tiles, para o bloco `compatibility.andorinha` do contrato de catálogo (docs/CATALOGO.md). Mudam junto
 # com VALHALLA_VERSION, e os testes (tests/test_catalog_contract.py) não deixam um ir sem o outro.
 # - VALHALLA_COMMIT: o commit da tag 3.9.1 em github.com/valhalla/valhalla (conferido em 2026-11-11 pela API do GitHub:
 #   refs/tags/3.9.1 -> bafb699...).
-# - TILE_FORMAT_VERSION: o texto que o Valhalla grava no cabeçalho de cada tile (deslocamento 0x10, 16 bytes) e que o
-#   motor confere ao abrir: é a versão do Valhalla que gerou o tile ("3.9.1" em 0/002/012.gph da geração
-#   2026-11-09-c17dff60).
+# - TILE_FORMAT_VERSION: o texto que o Valhalla grava no cabeçalho de cada tile (deslocamento 0x10, 16 bytes): é a versão
+#   do Valhalla que gerou o tile ("3.9.1" em 0/002/012.gph da geração 2026-11-09-c17dff60).
 # - VALHALLA_MOBILE_*: a biblioteca Android/iOS que embute esse mesmo commit. Na tag 0.6.4 de
 #   github.com/Rallista/valhalla-mobile, o submódulo src/valhalla aponta para bafb699... (conferido em 2026-11-11). O
 #   sha256 é o do AAR do Maven Central, baixado em 2026-11-11; as ABIs são as pastas jni/ dele.

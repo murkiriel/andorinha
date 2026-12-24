@@ -136,6 +136,19 @@ class ScheduledGenerationTest(unittest.TestCase):
         self.assertRegex(self.text, r'(?s)osm_sources:\n.*?type: string\n\s+default: ""\n')
         self.assertIn("ANDORINHA_OSM_SOURCES: ${{ inputs.osm_sources }}\n", self.generate)
 
+    def test_the_reference_routes_can_only_be_accepted_by_hand(self):
+        """Quebra nas rotas de referência para a geração; passar por cima é escolha de quem dispara à mão, nunca do
+        agendamento (que não tem entradas)."""
+        self.assertRegex(self.text, r"(?s)accept_routes:\n.*?type: boolean\n\s+default: false\n")
+        self.assertIn("ANDORINHA_ACCEPT_ROUTES: ${{ inputs.accept_routes && '1' || '' }}\n", self.generate)
+
+    def test_the_measured_routes_are_kept_and_shown_even_if_the_generation_failed(self):
+        step = self.generate[self.generate.index("- name: Guardar logs e medições"):]
+        step = step[:step.index("\n\n")]
+        self.assertIn("if: always()\n", step)
+        self.assertIn("gerador/data/dist/rotas_medidas.json", step)
+        self.assertRegex(step, r"scripts/routes\.py table .*GITHUB_STEP_SUMMARY\" \|\| true\n")
+
     def test_failed_scheduled_run_is_reported_in_an_issue(self):
         """De 2026-11-03 a 2026-11-08, 11 gerações agendadas falharam sem ninguém saber."""
         report = job(self.text, "alert")

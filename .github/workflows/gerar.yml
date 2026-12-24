@@ -51,6 +51,10 @@ on:
         description: "Fontes do extrato, em ordem (ex.: geofabrik). Vazio: openstreetmap.fr e, se falhar, Geofabrik."
         type: string
         default: ""
+      accept_routes:
+        description: "Publicar mesmo com quebra nas rotas de referência. Só depois de conferir que foi o mapa que mudou."
+        type: boolean
+        default: false
       weights_batch:
         description: "Municípios do lote do estudo dos pesos, que roda depois da publicação (ex.: 20 para testar). Vazio: 600."
         type: string
@@ -101,6 +105,7 @@ jobs:
       ANDORINHA_MIN_FREE_DISK_GB: "20"
       # Vazio no agendamento (sem entradas): o gerador usa a ordem padrão de config.OSM_SOURCES.
       ANDORINHA_OSM_SOURCES: ${{ inputs.osm_sources }}
+      ANDORINHA_ACCEPT_ROUTES: ${{ inputs.accept_routes && '1' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
@@ -150,8 +155,9 @@ jobs:
         if: always()
         run: |
           mkdir -p relatorio
-          cp gerador/data/recursos.log gerador/data/tempo.txt gerador/data/dist/geracao.json gerador/data/dist/catalogo.json relatorio/ 2>/dev/null || true
+          cp gerador/data/recursos.log gerador/data/tempo.txt gerador/data/dist/geracao.json gerador/data/dist/catalogo.json gerador/data/dist/rotas_medidas.json relatorio/ 2>/dev/null || true
           for log in gerador/data/build/*.log; do [ -f "$log" ] && tail -n 3000 "$log" > "relatorio/$(basename "$log")"; done
+          python gerador/scripts/routes.py table --measures relatorio/rotas_medidas.json >> "$GITHUB_STEP_SUMMARY" || true
           ls -la relatorio
 
       # Só diagnóstico: se a cota de artefatos da conta acabar, o upload falha e a geração segue e publica.

@@ -70,7 +70,8 @@ class CleanOutputTest(unittest.TestCase):
     def test_removes_previous_packages_and_catalog(self):
         with tempfile.TemporaryDirectory() as tmp:
             dist = Path(tmp)
-            for name in ("andorinha-base.tar.gz", "andorinha-GO.tar.gz", "catalogo.json", "pacotes.json", "outro.txt"):
+            for name in ("andorinha-base.tar.gz", "andorinha-GO.tar.gz", "catalogo.json", "pacotes.json",
+                         "rotas_medidas.json", "outro.txt"):
                 (dist / name).write_text("x")
             packing.clean_output(dist)
             self.assertEqual(["outro.txt"], sorted(p.name for p in dist.iterdir()))

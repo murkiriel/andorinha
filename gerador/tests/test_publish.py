@@ -57,6 +57,14 @@ class LicenseFileTest(unittest.TestCase):
         self.assertTrue((self.dist / publishing.LICENSE_FILE).exists())
         self.assertEqual(self.dist / "catalogo.json", files[-1])  # o da geração, o mesmo que vai para a raiz
 
+    def test_the_measured_routes_go_along_before_the_license(self):
+        """A geração seguinte se compara com elas. Uma pasta sem elas (validate pulado) publica do mesmo jeito."""
+        for name in ("catalogo.json", "rotas_medidas.json"):
+            (self.dist / name).write_text("{}", encoding="utf-8")
+        self.assertEqual(["andorinha-base.tar.zst", "andorinha-GO.tar.zst", "rotas_medidas.json",
+                          publishing.LICENSE_FILE, "catalogo.json"],
+                         [f.name for f in publishing.release_files(self.CAT, self.dist)])
+
     def test_release_without_the_catalog_is_refused(self):
         """Sem o catálogo da geração não há release: ele é o índice dela depois que a raiz passa para outra."""
         with self.assertRaises(FileNotFoundError):

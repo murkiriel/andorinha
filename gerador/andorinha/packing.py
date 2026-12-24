@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from . import config
+from .reference_routes import MEASURES_FILE
 from .tiles import Tile, list_tiles
 from .util import file_hash
 
@@ -135,9 +136,10 @@ def extract_package(package: Path, dest: Path) -> None:
 
 
 def clean_output(output: Path) -> None:
-    """Apaga os pacotes, o pacotes.json e o catalogo.json da geração anterior: nada dela fica misturado com a nova."""
+    """Apaga os pacotes, o pacotes.json, o catalogo.json e as medidas das rotas de referência da geração anterior: nada
+    dela fica misturado com a nova."""
     for old in [*output.glob("andorinha-*.tar.gz"), *output.glob("andorinha-*.tar.zst"), output / "pacotes.json",
-                output / "catalogo.json"]:
+                output / "catalogo.json", output / MEASURES_FILE]:
         if old.exists():
             old.unlink()
 

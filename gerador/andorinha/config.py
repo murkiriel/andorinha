@@ -152,6 +152,10 @@ MIN_FREE_DISK_BYTES = int(float(os.environ.get("ANDORINHA_MIN_FREE_DISK_GB") or 
 # existir; depois, precisa atualizar tudo. Eram 3 enquanto a geração era a cada 29 dias (~87 dias).
 KEEP_GENERATIONS = int(os.environ.get("ANDORINHA_KEEP_GENERATIONS") or 12)
 
+# Publica mesmo com as rotas de referência dizendo que a geração quebrou (andorinha/reference_routes.py): só depois de
+# conferir que foi o mapa que mudou. ANDORINHA_ACCEPT_ROUTES=1, ou `accept_routes` no disparo à mão do workflow gerar.
+ACCEPT_ROUTES = os.environ.get("ANDORINHA_ACCEPT_ROUTES") == "1"
+
 # O GitHub Releases recusa arquivo a partir de 2 GiB; esta é a trava, com folga.
 MAX_ASSET_BYTES = 1_900_000_000
 # Nível do .tar.zst de cada pacote. O 19 com a janela padrão (8 MB) dá ~15% menos que o .tar.gz; níveis maiores

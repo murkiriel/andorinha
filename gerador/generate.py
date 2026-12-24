@@ -6,8 +6,9 @@
 
 Etapas, em ordem: osm (baixa o extrato se houver versão nova), tiles (Valhalla), packages (divide por UF e grava
 os arquivos de apoio dos municípios e as tabelas de pesos de que a geração parte), validate (rotas de teste com os
-pacotes), catalog. Depois, `python scripts/publish.py` publica; só então `python scripts/weights.py study --release
-<build_id>` refaz o lote de pesos da semana sobre os pacotes publicados e `... upload` sobe o resultado na mesma release.
+pacotes e rotas de referência, comparadas com a geração publicada), catalog. Depois, `python scripts/publish.py` publica;
+só então `python scripts/weights.py study --release <build_id>` refaz o lote de pesos da semana sobre os pacotes
+publicados e `... upload` sobe o resultado na mesma release.
 """
 from __future__ import annotations
 
@@ -24,8 +25,8 @@ sys.path.insert(0, str(HERE))
 if (HERE / ".pylib").exists():
     sys.path.insert(0, str(HERE / ".pylib"))
 
-from andorinha import (sources, catalog, config, builder, municipalities, packing, run_record,  # noqa: E402
-                       validation, weights_tables)
+from andorinha import (sources, catalog, config, builder, municipalities, packing, reference_routes,  # noqa: E402
+                       run_record, validation, weights_tables)
 from andorinha.packing import Package  # noqa: E402
 
 STAGES = ["osm", "tiles", "packages", "validate", "catalog"]
@@ -47,6 +48,7 @@ def _utf8_output() -> None:
 
 def _generate(from_stage: str, recorder: run_record.RunRecorder) -> str:
     start = STAGES.index(from_stage)
+    routes_book = reference_routes.load()
     if start <= 2:
         # A malha vem antes de tudo: se a cópia versionada não serve, a geração para em segundos, não depois do
         # extrato e dos tiles (~25 min no Actions).
@@ -81,6 +83,10 @@ def _generate(from_stage: str, recorder: run_record.RunRecorder) -> str:
     if should_validate(from_stage):
         with recorder.stage("validate"):
             problems = validation.validate(tiles_dir, config.DIST, {k: p.file for k, p in generated.items()})
+            routes = reference_routes.check(routes_book, tiles_dir, str(osm["timestamp"]),
+                                            config.DIST / reference_routes.MEASURES_FILE)
+            recorder.notes.extend(routes.warnings)
+            problems += routes.breaks
         if problems:
             print("\n[gerar] A VALIDAÇÃO FALHOU; o catálogo não foi montado:")
             for p in problems:

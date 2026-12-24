@@ -30,6 +30,8 @@ python scripts/publish.py --release  # sobe os pacotes numa release e grava o ca
 python scripts/due.py                # está na hora de gerar de novo? (só responde; não gera)
 python scripts/weights.py study --release <build_id> --out data/pesos  # o lote de pesos da semana, sobre uma release publicada (demora horas)
 python scripts/weights.py upload --tag <build_id> --out data/pesos     # sobe o resultado como assets extras da mesma release
+python scripts/routes.py measure     # mede as rotas de referência nos tiles de data/build/ e compara
+python scripts/routes.py compare     # compara as da release publicada (não precisa dos tiles nem do Valhalla)
 python -m unittest discover -s tests -t .
 ```
 
@@ -85,6 +87,7 @@ novo, somar o download de 2,3 GB (25 min numa conexão de ~1,5 MB/s).
 | packages | `andorinha/municipalities.py` | Grava o arquivo de apoio de cada UF, `andorinha-municipios-<UF>.geojson.zst`: o contorno de cada município (malha municipal do IBGE), o peso do perfil de moto dele e, no cabeçalho, o peso do estado, e grava ao lado as duas tabelas de pesos de que partiu. O estudo dos pesos não roda aqui, e sim no job `weights`, depois; ver [Pesos da moto por município](#pesos-da-moto-por-município) |
 | weights (job à parte, depois da publicação) | `andorinha/weights_study.py`, `andorinha/weights_run.py`, `andorinha/weights_tables.py`, `scripts/weights.py` | `study`: baixa a release recém-publicada, escolhe o lote da semana (600 municípios e 1 estado de linha mais velha), refaz os pesos com o Valhalla (4 processos no Actions) e grava as tabelas `.proximo` e o `pesos_proximo.json`. `upload`: sobe esses três arquivos na mesma release, sem mexer em mais nada dela |
 | validate | `andorinha/validation.py` | 33 rotas, cada uma só com a base e as UFs dela instaladas, comparadas com a rota do Brasil inteiro. O foco é a moto, com 30: uma dentro de cada UF (capital -> cidade de 25 a 140 km), duas entre UFs vizinhas e Porto Alegre -> Fortaleza só com os pacotes das pontas. Carro, bicicleta e a pé têm uma rota curta cada, dentro de uma UF. Leva ~1 min |
+| validate | `andorinha/reference_routes.py` | 41 pares fixos, nos dois sentidos, medidos no Brasil inteiro e comparados com os valores de referência e com os da geração publicada: avisa o que mudou e para no que é quebra. Leva ~5 s. Ver [Rotas de referência](#rotas-de-referência) |
 | catalog | `andorinha/catalog.py` | Monta o `catalogo.json` com tamanho, sha256, bbox e contagem de tiles de cada pacote, e os arquivos de apoio dos municípios (chave `municipalities`), com a geração dos tiles de que vieram os pesos de cada UF |
 
 Módulos de apoio:
@@ -92,6 +95,8 @@ Módulos de apoio:
   a do build e a de quem usa os pacotes (`routing_config`, com `use_connectivity` desligado e o limite de distância da
   moto aumentado), que a validação usa.
 - `andorinha/publishing.py`: as travas da publicação (`check`, `drops`); `scripts/publish.py` é só a linha de comando.
+- `andorinha/reference_routes.py`: as rotas de referência (o arquivo, a medição e o julgamento); `scripts/routes.py` é só a
+  linha de comando.
 - `andorinha/weights_study.py`, `weights_tables.py`, `weights_run.py`: o estudo dos pesos em lotes (o método, a rotação e a
   conferência das tabelas, a execução de um lote); `scripts/weights.py` é só a linha de comando.
 - `andorinha/schedule.py`: a regra semanal (gera se o `built_at` do `catalogo.json` publicado é de antes do último
@@ -364,6 +369,57 @@ RN 21, RO 37, RR 24, RS 137, SC 70, SE 13, SP 158, TO 74; 1,97 MB no país (11,9
 arquivos de apoio ao lado, os pacotes da base e do DF saem com o mesmo sha256 dos publicados (os pacotes de tiles não
 mudam), e o arquivo do DF abre com o zstd e dá o peso de Brasília (0,8/0,4).
 
+## Rotas de referência
+
+A validação prova que os pacotes separados dão a mesma rota que o Brasil inteiro. Ela não vê quando o Brasil inteiro
+piorou: uma pista marcada como em obra, uma balsa apagada, um limite de velocidade trocado em 500 km de rodovia. Para isso
+há 41 pares fixos em `rotas_referencia.json`, nas 27 UFs, medidos nos dois sentidos (o defeito pode ser de um só). Cada um
+guarda o motivo de estar ali e, por sentido, a distância, o tempo, os quilômetros de pedágio, de balsa e de terra. Entre
+eles: a única estrada de Roraima, a BR-319 com 418 km de terra e as balsas, as balsas do São Francisco, do Xingu, da Baía
+de Todos os Santos e da Lagoa dos Patos, três travessias de três ou mais estados, o país de ponta a ponta (4.286 km), a
+pista central da Marginal Tietê às 14h (aberta para moto) e às 23h30 (fechada) e a estrada de Cunha a Paraty às 10h e às
+23h30 (o parque fecha à noite).
+
+O perfil é o de uma viagem de moto que aceita pedágio e um pouco de terra: costing `motorcycle`, `use_highways` 0,8,
+`use_tolls` 1,0, `use_trails` 0,4, saindo numa segunda-feira às 10h, com `date_time` do tipo 3 (a mesma hora local no
+caminho todo, com que o motor respeita as proibições que têm horário). A distância e o tempo vêm da rota; o pedágio, a balsa
+e a terra, do rastro dela (`trace_attributes`, com `edge_walk`).
+
+| Medida | Fora da faixa quando muda mais que |
+|---|---|
+| distância | 5%, e no mínimo 1 km |
+| tempo | 10%, e no mínimo 3 min |
+| pedágio | só conta aparecer ou sumir (os quilômetros são os das vias marcadas com `toll`, que mudam sem a praça mudar) |
+| balsa | 30%, e no mínimo 1 km; aparecer ou sumir também |
+| terra | 30%, e no mínimo 2 km |
+| quilômetros na via vigiada (a pista central da Tietê) | 30%, e no mínimo 1 km |
+
+As faixas saíram da medida: em três gerações de cinco semanas (2026-11-15 a 2026-12-20), com 62 pares, a mediana da
+mudança foi zero, e só saíram delas dois pares, os dois por mudança de verdade no OpenStreetMap. Um é a BR-163 em Sinop
+(ver `PENDENCIAS.md`); o outro, Foz do Iguaçu - Curitiba, que ganhou 54 minutos quando os limites da BR-277 passaram de 110
+para 80 km/h.
+
+**Fora da faixa só avisa** (no log, nas `notes` do `geracao.json` e na issue "Rotas de referência fora da faixa"), porque o
+mapa muda de verdade. **A geração para** (nada é publicado) no que é quebra clara:
+- um sentido que tinha rota ficou sem;
+- 3 pares ou mais com a distância 30% ou mais fora ao mesmo tempo;
+- mais da metade dos pares fora de alguma faixa ao mesmo tempo.
+
+A quebra se mede contra a geração publicada, que traz as medidas dela na release (`rotas_medidas.json`); se a release não as
+tem, ou são de outro motor ou de outro perfil, contra a referência. Assim, uma quebra aceita uma vez não para as gerações
+seguintes. Conferida e sendo do mapa, dispara-se o `gerar` à mão com `accept_routes` marcado (`ANDORINHA_ACCEPT_ROUTES=1`
+fora do Actions): a quebra vira aviso.
+
+Para aceitar um valor novo como referência, depois de conferir o mapa:
+
+```
+python scripts/routes.py compare                      # o que está fora da faixa na release publicada
+python scripts/routes.py accept --only foz-curitiba   # regrava rotas_referencia.json com o valor publicado
+git diff rotas_referencia.json                        # um campo por linha; conferir e fazer o commit
+```
+
+`python scripts/routes.py table` escreve as medidas numa tabela; no Actions, ela sai no resumo da execução.
+
 ## Travas de publicação
 
 O `scripts/publish.py` não publica se:
@@ -381,10 +437,10 @@ O `scripts/publish.py` não publica se:
 - com `--commit`, o git do repositório não está com o e-mail anônimo do GitHub (`…@users.noreply.github.com`).
 
 A release sobe como rascunho, sem arquivos; cada arquivo que ainda não está lá (ou está com outro tamanho) sobe — os
-pacotes, os arquivos de apoio dos municípios, o `LICENCA-DADOS.txt` e o `catalogo.json` da geração, que sobe sempre de novo numa retomada (refeita com o
-mesmo `build_id`, a geração tem outro `built_at` no mesmo tamanho); só com todos presentes e do tamanho certo ela é
-publicada. Se a subida cair no meio, fica um rascunho que ninguém vê, e
-rodar o mesmo comando de novo retoma do que falta. Só depois disso o `catalogo.json` e a tabela "Baixar por estado"
+pacotes, os arquivos de apoio dos municípios, as medidas das rotas de referência (`rotas_medidas.json`), o
+`LICENCA-DADOS.txt` e o `catalogo.json` da geração, que sobe sempre de novo numa retomada (refeita com o mesmo `build_id`, a
+geração tem outro `built_at` no mesmo tamanho); só com todos presentes e do tamanho certo ela é publicada. Se a subida cair
+no meio, fica um rascunho que ninguém vê, e rodar o mesmo comando de novo retoma do que falta. Só depois disso o `catalogo.json` e a tabela "Baixar por estado"
 do README da raiz (gerada a partir do catálogo, com o link de cada pacote) mudam, no mesmo commit: o catálogo publicado
 nunca aponta para arquivos que ainda não existem. Um erro do `gh` mostra o comando e a mensagem dele; sem rede ou sem
 login não é confundido com "a release não existe". `--commit` sem `--release` e `--push` sem `--commit` dão erro.

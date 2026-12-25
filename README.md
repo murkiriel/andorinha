@@ -272,6 +272,10 @@ Hoje, `required_config` é `{"loki.use_connectivity": false, "service_limits.mot
 - **O que a validação cobre:** 33 rotas por geração, com foco na moto; carro, bicicleta e a pé têm uma rota curta
   cada. E 41 viagens de referência de moto pelo país, quase todas nos dois sentidos, medidas de novo a cada geração
   (distância, tempo, pedágio, balsa e terra). O resto do país não é conferido rota a rota.
+- **Com a config padrão do motor, uma viagem longa às vezes dá uma volta à toa.** Longe das pontas ele deixa de olhar as
+  vias secundárias, e um buraco na rede principal, como uma pista em obra, manda a rota por outra rodovia: de 1.560 viagens
+  entre 40 cidades, 173 saem mais de 2% mais lentas. As chaves que resolvem, e o preço delas, estão em
+  [`gerador/PENDENCIAS.md`](gerador/PENDENCIAS.md#qualidade-das-rotas).
 - **Os dados são os do OpenStreetMap do dia do extrato**, com as lacunas e os erros dele (vias que faltam, sentido e
   restrições errados).
 

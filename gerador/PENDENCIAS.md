@@ -39,8 +39,47 @@ seguinte já sai certa.
 | O que está errado | Vias | O que mudar | O que muda na rota | Como se sabe |
 |---|---|---|---|---|
 | **A balsa São Luís–Cujupe (MA) fica fora da rota.** O acesso ao terminal da Ponta da Espera está como entrada particular (`service=driveway`): o build não o liga à rede principal, e o motor o trata como "só destino" e não passa por ele. | 29135073, 535350784, 974021664 e 914824777 ("Acesso ao Ferry Boat") | Tirar o `service=driveway` das quatro. | São Luís → Pinheiro sai por terra, com 348 km (4h26), em vez de 114 km (2h52); → Alcântara, 434 km em vez de 91; → Belém, 799 km (9h08) em vez de 574 (8h05). | Provado num build pequeno, com as vias de verdade das duas margens: sem a etiqueta, o build liga o acesso e a rota vai pela balsa. |
-| **O Minhocão em cima da avenida errada (São Paulo).** No mapa, a Avenida Francisco Matarazzo fecha à noite e no fim de semana, desde 2025-07-17 (`motor_vehicle:conditional=no @ (Mo-Fr 00:00-07:00, 20:00-24:00; Sa,Su,PH 00:00-24:00)`). | As 42 vias com esse nome e essa etiqueta (8,1 km); ela entrou no changeset 169083496, sem fonte oficial | Tirar a etiqueta da avenida, e deixar a do elevado e a dos acessos a ele. | Pompéia → Santa Cecília: de dia, 3,0 km (4,4 min); à noite e no fim de semana, 5,8 km (8,7 min). | A [página da CET](https://www.cetsp.com.br/consultas/seguranca-e-mobilidade/elevado-presidente-joao-goulart-(minhocao).aspx) dá esse horário para o elevado e para o acesso a ele pela Matarazzo, não para a avenida. |
+| **O Eixão do Lazer (Brasília) aparece aberto no domingo.** O mapa não tem restrição nenhuma nele. | As 148 vias da DF-002 no Eixo Rodoviário, Norte, Sul e o trecho do meio (33,7 km). Duas são a Ponte do Bragueto: conferir no lugar onde a pista fecha | `motor_vehicle:conditional=no @ (Su,PH 06:00-18:00)`. | A rota de domingo manda por uma pista fechada; o desvio custa uns 3 min. | Decreto 46.226/2024 do DF, art. 2º. O estudo está em [Fechamentos com dia e hora que faltam no mapa](#fechamentos-com-dia-e-hora-que-faltam-no-mapa). |
+| **O horário do Minhocão está também numa avenida aberta (São Paulo).** No mapa, a Avenida Francisco Matarazzo, que chega a ele, fecha à noite e no fim de semana, desde 2025-07-17 (`motor_vehicle:conditional=no @ (Mo-Fr 00:00-07:00, 20:00-24:00; Sa,Su,PH 00:00-24:00)`). | As 42 vias com esse nome e essa etiqueta (8,1 km); ela entrou no changeset 169083496, sem fonte oficial | Tirar a etiqueta da avenida, e deixar a do elevado e a dos acessos a ele. | Pompéia → Santa Cecília: de dia, 3,0 km (4,4 min); à noite e no fim de semana, 5,8 km (8,7 min). | A [página da CET](https://www.cetsp.com.br/consultas/seguranca-e-mobilidade/elevado-presidente-joao-goulart-(minhocao).aspx) dá esse horário para o elevado e para o acesso a ele pela Matarazzo, não para a avenida. |
 | **A balsa Santarém–Santana do Tapará (PA) não aceita veículo: a confirmar.** Está com `motor_vehicle=no` desde 2024-01-18 (era `yes`; changeset 146389761, sem fonte). A Aninduba–Santarém (976794279) está igual. | 976796145 | Se a balsa leva veículo, voltar a `yes`. Confirmar antes com alguém do lugar. | Santarém → Monte Alegre sai com 240 km (7h47); do outro lado do rio até lá são 87,5 km (1h31), mais 31 km de balsa. | Um projeto básico da prefeitura de Santarém descreve a balsa como a ligação da cidade com a PA-255. |
+
+## Fechamentos com dia e hora que faltam no mapa
+
+Estudo de 2026-12-24, sem nada implementado. O mapa já traz fechamentos com hora, e o motor os cumpre quando o pedido leva
+`date_time`: são 506 vias na geração `2026-12-20-85163dba`, como a Marginal Tietê central (22h às 5h), a Avenida Paulista
+(domingo, 9h às 17h), o Minhocão e as orlas de Porto Alegre e de João Pessoa. Faltam outros. O caso estudado é o Eixão do
+Lazer, em Brasília: o [Decreto 46.226/2024](https://www.sinj.df.gov.br/sinj/Norma/6916a92c7fc5401d964879021a6c2081/Decreto_46226_03_09_2024.html)
+(art. 2º) proíbe os veículos no Eixo Rodoviário (DF-002) aos domingos e feriados, das 6h às 18h, e as 148 vias dele estão no
+mapa sem restrição nenhuma.
+
+| Caminho | Esforço | O que cobre | Risco |
+|---|---|---|---|
+| **1. No OpenStreetMap:** a etiqueta nas 148 vias | Pequeno: uma edição, e a geração seguinte já leva | Os domingos. Os feriados não: o motor ignora o `PH` | Baixo: outra pessoa pode desfazer |
+| **2. Uma lista no gerador**, aplicada ao extrato antes do build | Médio, mais uma revisão que não acaba | O mesmo que o 1 | Alto: um item errado ou vencido vira rota errada para todo mundo, sem ninguém ver, e os tiles deixam de ser só o OpenStreetMap |
+| **3. Um arquivo de fechamentos à parte**, que quem usa aplica no pedido da rota (`exclude_locations`) | Pequeno no gerador; de médio a grande em quem usa | Domingos e feriados, e dá para avisar na tela | Médio: a lista pode errar do mesmo jeito, mas o fechamento aparece e se desliga sem gerar tiles de novo |
+
+**Proposta:** o 1 para o Eixão, porque serve a todos os que usam o mapa; o 3, se um dia fizer falta avisar "fechado hoje"; o
+2, não. Editar o OpenStreetMap é decisão de quem mantém o projeto.
+
+O que foi medido:
+
+- **Dá para fazer o 2.** Com a etiqueta posta por id numa malha pequena, o motor desviou no domingo às 10h e usou a pista na
+  segunda, no domingo às 5h e no domingo às 18h30. Na sexta de feriado (25/12) ele usou a pista, que estaria fechada.
+  Reescrever o extrato do Centro-Oeste (211 MB) com as 148 etiquetas levou 7,8 s de relógio e 36 s de processador, com 315 MB
+  de memória, e só elas mudaram entre os 2,6 milhões de vias e relações. No do Brasil, ~10,5 vezes maior, seriam uns 3 min no
+  Actions (estimativa).
+- **Os ids duram, mas não para sempre.** De 2026-11-15 a 2026-12-20, nenhuma das 148 mudou de id. No nível 0 inteiro, 0,26%
+  das 288.506 vias sumiram e 0,39% mudaram mais de 2% de tamanho: numa lista de 150 vias, cerca de uma a cada cinco semanas.
+  O 2 precisaria conferir id, nome e tamanho a cada geração, dar um prazo a cada item, entrar no hash da geração e publicar a
+  lista (ODbL).
+- **O difícil é a fonte, não a técnica.** Cada item pede um texto oficial com a rua, os dias e as horas. O do Eixão existe, mas
+  não diz os pontos exatos onde a pista fecha. No Rio de Janeiro (Aterro do Flamengo e orla), a prefeitura publica a regra
+  geral, das 7h às 18h aos domingos e feriados, e não foi achada uma lista oficial de ruas.
+- **O 3 já funciona no motor.** O Eixão inteiro são 197 pontos por pedido, e o limite padrão é 50
+  (`service_limits.max_exclude_locations`). Com eles, da ponta norte à ponta sul são 20,9 km (17,1 min) em vez de 16,2 km
+  (14,3 min).
+- **Restrição a mais também erra.** O horário do Minhocão foi posto também na avenida que chega a ele, e o motor evita uma rua
+  que está aberta (ver [Consertos no mapa](#consertos-no-mapa)).
 
 ## Publicação
 

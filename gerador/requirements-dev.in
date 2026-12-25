@@ -3,5 +3,5 @@
 #     pip install --require-hashes -r requirements-dev.txt
 # Para gerar de novo, desta pasta:
 #     uv pip compile requirements-dev.in --generate-hashes --python-version 3.12 -o requirements-dev.txt
-ruff==0.17.6   # estilo e erros simples (ruff.toml)
-mypy==2.4.1    # tipos (mypy.ini)
+ruff==0.17.8   # estilo e erros simples (ruff.toml)
+mypy==2.5.0    # tipos (mypy.ini)

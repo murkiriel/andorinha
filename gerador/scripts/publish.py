@@ -11,8 +11,8 @@
 A ordem importa: primeiro os pacotes sobem para a release (com o LICENCA-DADOS.txt e uma cópia do catalogo.json da
 geração), só depois o catalogo.json da raiz e a tabela "Baixar por estado" do README mudam (os dois no mesmo commit). Assim ninguém
 lê um catálogo que aponta para arquivos que ainda não existem. A release sobe como rascunho e só é publicada
-com todos os pacotes presentes e do tamanho certo; se a subida cair no meio, rodar de novo retoma do que falta.
-Usa o `gh` (GitHub CLI) já logado.
+com todos os pacotes presentes, do tamanho certo e com o sha256 do arquivo; se a subida cair no meio, rodar de novo
+retoma do que falta. Usa o `gh` (GitHub CLI) já logado.
 
 Não publica se:
 - a geração ainda roda ou caiu no meio (marca GERACAO_EM_ANDAMENTO em data/dist/),

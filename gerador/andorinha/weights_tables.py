@@ -310,7 +310,7 @@ def upload_next(gh: publishing.Gh, tag: str, folder: Path) -> List[str]:
     """Sobe `pesos_moto_*.proximo.csv` e `pesos_proximo.json` de `folder` na release `tag`, que tem de estar publicada.
     Só estes três nomes: nenhum outro asset da release é tocado (o `catalogo.json`, os pacotes e as tabelas normais
     ficam como estão). Antes de subir, confere que as tabelas são as que o json descreve; depois, que os três assets
-    estão lá com o tamanho certo. O json sobe por último: sem ele a geração seguinte ignora os outros dois. Devolve os
+    estão lá com o tamanho e o sha256 certos. O json sobe por último: sem ele a geração seguinte ignora os outros dois. Devolve os
     nomes subidos. Levanta UploadError."""
     paths = [folder / name for name in NEXT_FILES]
     missing = [p.name for p in paths if not p.is_file()]
@@ -334,7 +334,7 @@ def upload_next(gh: publishing.Gh, tag: str, folder: Path) -> List[str]:
         _, assets = publishing.release_state(gh, tag)
     except publishing.GhError as e:
         raise UploadError(str(e)) from e
-    wrong = [p.name for p in paths if assets.get(p.name) != p.stat().st_size]
+    wrong = [p.name for p in paths if not publishing.uploaded(assets, p)]
     if wrong:
-        raise UploadError(f"a release {tag} continua sem {', '.join(wrong)} (ou com outro tamanho)")
+        raise UploadError(f"a release {tag} continua sem {', '.join(wrong)} (ou com outro tamanho ou sha256)")
     return [p.name for p in paths]

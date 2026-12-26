@@ -6,7 +6,7 @@ A linha de comando fica em scripts/publish.py; aqui só a lógica, testável sem
 
 A release é criada como RASCUNHO, sem arquivos; cada arquivo (os pacotes, os arquivos de apoio dos municípios, as
 tabelas de pesos, as medidas das rotas de referência, o LICENCA-DADOS.txt e o catalogo.json da geração) que ainda não
-está lá (ou está com outro tamanho) sobe; só com todos presentes e do tamanho certo ela é publicada. Uma queda no meio
+está lá (ou está com outro tamanho ou sha256) sobe; só com todos presentes e conferidos ela é publicada. Uma queda no meio
 deixa um rascunho que ninguém vê, e rodar de novo retoma do que falta. Release já publicada com o mesmo tag não é mexida.
 
 Depois que o catálogo novo está publicado, as releases antigas são apagadas (`prune_releases`): ficam a do catálogo
@@ -56,8 +56,8 @@ def _run(gh: Gh, args: Sequence[str]) -> str:
     return output
 
 
-def release_state(gh: Gh, tag: str) -> Tuple[str, Dict[str, int]]:
-    """('inexistente' | 'rascunho' | 'publicada', {arquivo: tamanho}). Só 'release not found' conta como inexistente:
+def release_state(gh: Gh, tag: str) -> Tuple[str, Dict[str, Tuple[int, Optional[str]]]]:
+    """('inexistente' | 'rascunho' | 'publicada', {arquivo: (tamanho, sha256 ou None)}). Só 'release not found' conta como inexistente:
     sem rede ou sem login é erro, para nunca tentar criar uma release por engano."""
     args = ["release", "view", tag, "--json", "isDraft,assets"]
     code, output, error = gh(args)
@@ -66,8 +66,17 @@ def release_state(gh: Gh, tag: str) -> Tuple[str, Dict[str, int]]:
             return "inexistente", {}
         raise GhError(f"gh {' '.join(args)} falhou (código {code}): {error.strip() or output.strip()}")
     data = json.loads(output)
-    assets = {a["name"]: int(a["size"]) for a in data.get("assets", [])}
+    assets = {}
+    for asset in data.get("assets", []):
+        digest = str(asset.get("digest") or "")
+        assets[asset["name"]] = (int(asset["size"]), digest[7:] if digest.startswith("sha256:") else None)
     return ("rascunho" if data.get("isDraft") else "publicada"), assets
+
+
+def uploaded(assets: Dict[str, Tuple[int, Optional[str]]], file: Path) -> bool:
+    """`file` já está inteiro na release: o mesmo tamanho e, quando o GitHub diz o sha256 do anexo, o mesmo conteúdo."""
+    size, sha256 = assets.get(file.name, (None, None))
+    return size == file.stat().st_size and sha256 in (None, file_hash(file))
 
 
 def publish_release(gh: Gh, tag: str, files: List[Path], title: str, notes: str) -> None:
@@ -83,15 +92,15 @@ def publish_release(gh: Gh, tag: str, files: List[Path], title: str, notes: str)
         size = file.stat().st_size
         # Já subiu inteiro numa tentativa anterior. O catálogo sobe sempre de novo: uma geração refeita com o mesmo
         # build_id (mesmo extrato) dá pacotes idênticos, mas outro built_at, com o mesmo tamanho.
-        if assets.get(file.name) == size and file.name != CATALOG_FILE:
+        if uploaded(assets, file) and file.name != CATALOG_FILE:
             continue
         extra = ["--clobber"] if file.name in assets else []
         print(f"[release] subindo {file.name} ({size / 1e6:.1f} MB)...")
         _run(gh, ["release", "upload", tag, str(file), *extra])
     _, assets = release_state(gh, tag)
-    missing = [a.name for a in files if assets.get(a.name) != a.stat().st_size]
+    missing = [a.name for a in files if not uploaded(assets, a)]
     if missing:
-        raise GhError(f"a release {tag} continua sem {', '.join(missing)} (ou com outro tamanho); rode de novo")
+        raise GhError(f"a release {tag} continua sem {', '.join(missing)} (ou com outro tamanho ou sha256); rode de novo")
     _run(gh, ["release", "edit", tag, "--draft=false"])
 
 

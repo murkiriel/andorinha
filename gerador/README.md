@@ -266,7 +266,7 @@ geração, então cada geração refaz um lote.
   `pesos_moto_estados.proximo.csv` e `pesos_proximo.json` (o `build_id` da release, a versão do Valhalla, o nome, o
   `sha256` e a contagem de cada tabela e um resumo do estudo: dia, lote, tempo, processos). O `upload` confere que as
   tabelas são as que o json descreve, sobe com `--clobber` só esses três nomes (o json por último, para a geração
-  seguinte ignorar o que ficar pela metade) e confere que chegaram com o tamanho certo. Não reescreve o `catalogo.json`
+  seguinte ignorar o que ficar pela metade) e confere que chegaram com o tamanho e o sha256 certos. Não reescreve o `catalogo.json`
   nem nenhum asset já publicado: o `sha256` dos arquivos de apoio por UF e das tabelas normais continuam sendo os do
   catálogo.
 - **As tabelas normais e as próximo.** Toda geração publica, ao lado dos pacotes, a tabela de que ela partiu
@@ -470,10 +470,10 @@ O `scripts/publish.py` não publica se:
 - já existe uma release PUBLICADA com o mesmo `build_id`,
 - com `--commit`, o git do repositório não está com o e-mail anônimo do GitHub (`…@users.noreply.github.com`).
 
-A release sobe como rascunho, sem arquivos; cada arquivo que ainda não está lá (ou está com outro tamanho) sobe — os
+A release sobe como rascunho, sem arquivos; cada arquivo que ainda não está lá (ou está com outro tamanho ou sha256) sobe — os
 pacotes, os arquivos de apoio dos municípios, as medidas das rotas de referência (`rotas_medidas.json`), o
 `LICENCA-DADOS.txt` e o `catalogo.json` da geração, que sobe sempre de novo numa retomada (refeita com o mesmo `build_id`, a
-geração tem outro `built_at` no mesmo tamanho); só com todos presentes e do tamanho certo ela é publicada. Se a subida cair
+geração tem outro `built_at` no mesmo tamanho); só com todos presentes, do tamanho e do sha256 certos, ela é publicada. Se a subida cair
 no meio, fica um rascunho que ninguém vê, e rodar o mesmo comando de novo retoma do que falta. Só depois disso o `catalogo.json` e a tabela "Baixar por estado"
 do README da raiz (gerada a partir do catálogo, com o link de cada pacote) mudam, no mesmo commit: o catálogo publicado
 nunca aponta para arquivos que ainda não existem. Um erro do `gh` mostra o comando e a mensagem dele; sem rede ou sem

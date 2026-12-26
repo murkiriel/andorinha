@@ -1,4 +1,5 @@
 """Publicação da release com um `gh` falso em memória: NENHUM teste aqui chama o GitHub nem o programa gh."""
+import hashlib
 import json
 import sys
 import tempfile
@@ -28,7 +29,9 @@ class FakeGh:
         if action == "view":
             if rel is None:
                 return 1, "", "release not found"
-            assets = [{"name": n, "size": s} for n, s in rel["assets"].items()]
+            digests = rel.get("digests", {})
+            assets = [{"name": n, "size": s, **({"digest": "sha256:" + digests[n]} if n in digests else {})}
+                      for n, s in rel["assets"].items()]
             return 0, json.dumps({"isDraft": rel["draft"], "assets": assets}), ""
         if action == "create":
             self.releases[tag] = {"draft": "--draft" in args, "assets": {}}
@@ -41,6 +44,7 @@ class FakeGh:
             if path.name in rel["assets"] and "--clobber" not in args:
                 return 1, "", f"asset {path.name} already exists"
             rel["assets"][path.name] = path.stat().st_size
+            rel.setdefault("digests", {})[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
             return 0, "", ""
         if action == "edit":
             rel["draft"] = False
@@ -95,6 +99,15 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(300, self.gh.releases["2026-09-30-cb859dc3"]["assets"]["andorinha-base.tar.gz"])
         reupload = [c for c in self.gh.commands if c[1] == "upload" and c[3].endswith("andorinha-base.tar.gz")]
         self.assertIn("--clobber", reupload[0])
+
+    def test_asset_of_the_right_size_and_other_content_is_reuploaded(self):
+        tag = "2026-09-30-cb859dc3"
+        self.gh.releases[tag] = {"draft": True, "assets": {p.name: p.stat().st_size for p in self.files},
+                                 "digests": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in self.files}}
+        self.gh.releases[tag]["digests"]["andorinha-DF.tar.gz"] = hashlib.sha256(b"outra geracao").hexdigest()
+        self.publish()
+        self.assertEqual(["andorinha-DF.tar.gz"], self.gh.uploads())
+        self.assertFalse(self.gh.releases[tag]["draft"])
 
     def test_catalog_is_an_asset_and_is_always_uploaded_again(self):
         """O catalogo.json sobe na release com os pacotes. Numa retomada, os pacotes que já estão lá com o tamanho

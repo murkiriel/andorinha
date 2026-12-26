@@ -467,7 +467,7 @@ O `scripts/publish.py` não publica se:
   extrato vem de outra fonte que o da publicada (os recortes do openstreetmap.fr e da Geofabrik diferem na
   fronteira: o AC perde 6,4% na Geofabrik, só de vias do Peru e da Bolívia) (`--accept-drop` para passar),
 - a geração usa um OpenStreetMap mais antigo que o da publicada (`--accept-older` para passar),
-- já existe uma release PUBLICADA com o mesmo `build_id`,
+- já existe uma release PUBLICADA com o mesmo `build_id` (salvo a publicação que caiu antes do push, abaixo),
 - com `--commit`, o git do repositório não está com o e-mail anônimo do GitHub (`…@users.noreply.github.com`).
 
 A release sobe como rascunho, sem arquivos; cada arquivo que ainda não está lá (ou está com outro tamanho ou sha256) sobe — os
@@ -478,6 +478,13 @@ no meio, fica um rascunho que ninguém vê, e rodar o mesmo comando de novo reto
 do README da raiz (gerada a partir do catálogo, com o link de cada pacote) mudam, no mesmo commit: o catálogo publicado
 nunca aponta para arquivos que ainda não existem. Um erro do `gh` mostra o comando e a mensagem dele; sem rede ou sem
 login não é confundido com "a release não existe". `--commit` sem `--release` e `--push` sem `--commit` dão erro.
+
+**A release no ar e o catálogo velho** (desde 2026-12-26). Antes do push, o git faz `pull --rebase` do mesmo branch, e um
+push recusado é tentado mais uma vez: um commit do Dependabot durante a geração fazia o push falhar com a release já
+publicada. Se mesmo assim o catálogo não for, o disparo seguinte dá o mesmo `build_id` (mesmo extrato): com o catálogo da
+raiz ainda sem apontar para a release, e ela conferindo com o `catalogo.json` que leva (cada arquivo descrito, do mesmo
+tamanho e sha256), é esse catálogo que vai para o commit. A release publicada não é mexida, e o catálogo novo, que
+descreve pacotes que não subiram, não é usado (dois builds do mesmo extrato não têm os mesmos bytes garantidos).
 
 ## Convenções
 

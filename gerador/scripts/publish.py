@@ -24,8 +24,12 @@ Não publica se:
 - algum pacote perdeu mais de 5% dos tiles em relação ao catalogo.json publicado, ou mais de 10% quando o extrato vem
   de outra fonte que o da publicada (--accept-drop),
 - a geração usa um OpenStreetMap mais antigo que o da publicada (--accept-older),
-- já existe uma release PUBLICADA com o mesmo build_id (um rascunho é retomado),
+- já existe uma release PUBLICADA com o mesmo build_id (um rascunho é retomado), salvo quando o catalogo.json da raiz
+  ainda não aponta para ela e ela confere com o catálogo dela: a publicação anterior caiu antes do push, e segue esse
+  catálogo para o commit,
 - com --commit, o git do repositório não está com o e-mail anônimo do GitHub.
+
+Antes do push, o git faz `pull --rebase` do mesmo branch, e um push recusado é tentado mais uma vez.
 
 Depois do push do catálogo novo, as releases antigas são apagadas: ficam a do catálogo e as anteriores mais recentes,
 config.KEEP_GENERATIONS no total (publishing.releases_to_delete). Só depois do push, porque até ali o catálogo
@@ -120,24 +124,38 @@ def main() -> None:
              f"do repositório aponta sempre para a geração mais recente.\n\n{config.ATTRIBUTION}")
     try:
         publishing.publish_release(publishing.gh_real, tag, files, f"Andorinha {tag}", notes)
-    except (publishing.GhError, publishing.ReleaseAlreadyPublished) as e:
+        print(f"Release {tag} publicada com {len(publishing.package_files(cat))} pacotes, "
+              f"{len(publishing.municipality_files(cat))} arquivos de municípios, {len(publishing.weights_tables(cat))} "
+              f"tabelas de pesos, o {publishing.LICENSE_FILE} e o {publishing.CATALOG_FILE}.")
+        shutil.copyfile(config.DIST / "catalogo.json", root_catalog)
+    except publishing.GhError as e:
         sys.exit(f"Release não publicada: {e}")
-    print(f"Release {tag} publicada com {len(publishing.package_files(cat))} pacotes, "
-          f"{len(publishing.municipality_files(cat))} arquivos de municípios, {len(publishing.weights_tables(cat))} "
-          f"tabelas de pesos, o {publishing.LICENSE_FILE} e o {publishing.CATALOG_FILE}.")
+    except publishing.ReleaseAlreadyPublished as e:
+        if (published or {}).get("build_id") == tag:
+            sys.exit(f"Release não publicada: {e}")
+        try:
+            text = publishing.published_catalog(publishing.gh_real, tag, cat["valhalla_version"])
+        except (publishing.GhError, publishing.ReleaseAlreadyPublished, ValueError, KeyError) as problem:
+            sys.exit(f"Release não publicada: {e} O catálogo dela não serve: {problem}")
+        cat = json.loads(text)
+        root_catalog.write_text(text, encoding="utf-8", newline="\n")
+        print(f"A release {tag} já estava publicada e o catálogo da raiz não apontava para ela: segue o catálogo dela.")
 
-    shutil.copyfile(config.DIST / "catalogo.json", root_catalog)
     readme = config.REPO / "README.md"
     readme.write_text(publishing.update_readme(readme.read_text(encoding="utf-8"), publishing.downloads_table(cat)),
                       encoding="utf-8")
     print(f"catalogo.json e a tabela de downloads do README gravados ({config.REPO})")
     if args.commit:
         commit_files = ["catalogo.json", "README.md"]
-        for command in (["add", *commit_files], ["commit", "-m", f"Geração {tag}", "--", *commit_files]) + \
-                       ((["push"],) if args.push else ()):
+        for command in (["add", *commit_files], ["commit", "-m", f"Geração {tag}", "--", *commit_files]):
             r = _git(*command)
             if r.returncode != 0:
                 sys.exit(f"git {' '.join(command)} falhou: {r.stderr.strip() or r.stdout.strip()}")
+        if args.push:
+            try:
+                publishing.push_with_retry(publishing.git_real)
+            except publishing.GitError as e:
+                sys.exit(str(e))
     if args.push:  # só agora o catálogo publicado aponta para a geração nova
         deleted, warning = publishing.prune_after_publish(publishing.gh_real, tag, config.KEEP_GENERATIONS)
         if deleted:

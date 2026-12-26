@@ -6,8 +6,10 @@ A linha de comando fica em scripts/publish.py; aqui só a lógica, testável sem
 
 A release é criada como RASCUNHO, sem arquivos; cada arquivo (os pacotes, os arquivos de apoio dos municípios, as
 tabelas de pesos, as medidas das rotas de referência, o LICENCA-DADOS.txt e o catalogo.json da geração) que ainda não
-está lá (ou está com outro tamanho ou sha256) sobe; só com todos presentes e conferidos ela é publicada. Uma queda no meio
-deixa um rascunho que ninguém vê, e rodar de novo retoma do que falta. Release já publicada com o mesmo tag não é mexida.
+está lá (ou está com outro tamanho ou sha256) sobe; só com todos presentes e conferidos ela é publicada. Uma queda no
+meio deixa um rascunho que ninguém vê, e rodar de novo retoma do que falta. Release já publicada com o mesmo tag não é
+mexida: se o catálogo da raiz ainda não aponta para ela (a publicação caiu antes do push), o que vai para a raiz é o
+catalogo.json dela (published_catalog).
 
 Depois que o catálogo novo está publicado, as releases antigas são apagadas (`prune_releases`): ficam a do catálogo
 e as anteriores mais recentes.
@@ -27,6 +29,7 @@ from .reference_routes import MEASURES_FILE
 from .util import file_hash
 
 Gh = Callable[[Sequence[str]], Tuple[int, str, str]]
+Git = Callable[..., Tuple[int, str, str]]
 
 ANONYMOUS_SUFFIX = "@users.noreply.github.com"
 
@@ -39,6 +42,10 @@ class GhError(RuntimeError):
     """Um comando do gh falhou; a mensagem traz o comando e o que o gh disse."""
 
 
+class GitError(RuntimeError):
+    """Um comando do git falhou; a mensagem traz o comando e o que o git disse."""
+
+
 class ReleaseAlreadyPublished(RuntimeError):
     """Já existe uma release publicada (não rascunho) com este tag."""
 
@@ -47,6 +54,39 @@ def gh_real(args: Sequence[str]) -> Tuple[int, str, str]:
     """O `gh` de verdade, no repositório do projeto."""
     r = subprocess.run(["gh", *args, "--repo", config.GITHUB_REPO], capture_output=True, text=True)
     return r.returncode, r.stdout, r.stderr
+
+
+def git_real(*args: str) -> Tuple[int, str, str]:
+    """O `git` de verdade, no repositório do projeto."""
+    r = subprocess.run(["git", "-C", str(config.REPO), *args], capture_output=True, text=True)
+    return r.returncode, r.stdout, r.stderr
+
+
+def push_with_retry(git: Git, log: Callable[[str], None] = print, attempts: int = 2) -> None:
+    """Envia o commit do catálogo. O checkout é da ponta do branch no começo do job, e a geração leva uns 40 minutos:
+    um commit que entrou nesse meio tempo (o do Dependabot, por exemplo) faria o push ser recusado, com a release já no
+    ar e o catálogo não. Por isso, antes de cada push, `git pull --rebase` do mesmo branch e, se mesmo assim o push for
+    recusado, mais uma tentativa."""
+    def run(*args: str) -> Tuple[bool, str]:
+        code, output, error = git(*args)
+        return code == 0, (error.strip() or output.strip())
+
+    code, output, _ = git("rev-parse", "--abbrev-ref", "HEAD")
+    branch = output.strip() if code == 0 else ""
+    if not branch or branch == "HEAD":
+        raise GitError("git rev-parse: o checkout está sem branch; não dá para enviar o catálogo")
+    for attempt in range(1, attempts + 1):
+        log(f"git pull --rebase origin {branch}")
+        ok, said = run("pull", "--rebase", "origin", branch)
+        if not ok:
+            run("rebase", "--abort")  # não deixa o checkout no meio de um rebase
+            raise GitError(f"git pull --rebase origin {branch} falhou: {said}")
+        ok, said = run("push")
+        if ok:
+            return
+        if attempt == attempts:
+            raise GitError(f"git push falhou ({attempt} tentativas): {said}")
+        log(f"::warning::git push recusado ({said}); sincroniza de novo e tenta mais uma vez")
 
 
 def _run(gh: Gh, args: Sequence[str]) -> str:
@@ -102,6 +142,32 @@ def publish_release(gh: Gh, tag: str, files: List[Path], title: str, notes: str)
     if missing:
         raise GhError(f"a release {tag} continua sem {', '.join(missing)} (ou com outro tamanho ou sha256); rode de novo")
     _run(gh, ["release", "edit", tag, "--draft=false"])
+
+
+def published_catalog(gh: Gh, tag: str, valhalla_version: str) -> str:
+    """O texto do catalogo.json da release publicada `tag`, se ela está inteira segundo ele: cada arquivo que ele
+    descreve está nela, do mesmo tamanho e com o mesmo sha256. É o que vai para a raiz quando a publicação anterior caiu
+    depois da release e antes do push: o extrato é o mesmo (mesmo build_id), mas os pacotes gerados de novo não precisam
+    sair iguais, e a release publicada não é mexida. Levanta ReleaseAlreadyPublished com o motivo, ou GhError."""
+    _, assets = release_state(gh, tag)
+    if CATALOG_FILE not in assets:
+        raise ReleaseAlreadyPublished(f"a release {tag} não traz o {CATALOG_FILE}")
+    text = _run(gh, ["release", "download", tag, "--pattern", CATALOG_FILE, "--output", "-"])
+    cat = json.loads(text)
+    if cat["build_id"] != tag or cat["valhalla_version"] != valhalla_version:
+        raise ReleaseAlreadyPublished(f"o catálogo da release {tag} é da geração {cat['build_id']}, com o Valhalla "
+                                      f"{cat['valhalla_version']}, e não da que acaba de ser feita")
+    described = [item for e in entries(cat).values() for item in [e] + ([e["zstd"]] if e.get("zstd") else [])]
+    described += list(municipality_entries(cat).values())
+    described += [{"file": name, "sha256": sha256} for name, sha256 in weights_tables(cat).items()]
+    wrong = []
+    for item in described:
+        size, sha256 = assets.get(item["file"], (None, None))
+        if size is None or item.get("bytes", size) != size or sha256 not in (None, item["sha256"]):
+            wrong.append(item["file"])
+    if wrong:
+        raise ReleaseAlreadyPublished(f"a release {tag} não confere com o catálogo dela em {', '.join(wrong[:5])}")
+    return text
 
 
 class PruneRefused(RuntimeError):

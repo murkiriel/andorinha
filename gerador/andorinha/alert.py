@@ -9,9 +9,11 @@ O mesmo desenho para todas: falhou, abre a issue (ou comenta nela, se já estive
 certo, comenta e fecha, se estiver aberta; não houve o que conferir, não faz nada, nem consulta o GitHub.
 
 O job `alert` do workflow gerar chama scripts/alert.py no fim de toda execução agendada:
-- "Geração falhando": o interval ou o generate falhou; passou quando o generate gerou e publicou.
-- "Estudo dos pesos falhando": o job weights falhou (ele roda depois da publicação, e falhar não muda nada do que foi
-  publicado, mas os pesos pararam de se renovar sem ninguém ver); passou quando o weights passou; pulado não conta.
+- "Geração falhando": o interval ou o generate falhou ou foi cancelado (passar do tempo); passou quando o generate
+  gerou e publicou.
+- "Estudo dos pesos falhando": o job weights falhou ou passou do tempo (ele roda depois da publicação, e falhar não muda
+  nada do que foi publicado, mas os pesos pararam de se renovar sem ninguém ver); passou quando o weights passou; pulado
+  não conta.
 
 O workflow vigia, separado, chama scripts/watch.py uma vez por dia, para o que depende só do que está publicado:
 - "Publicação parada": a geração publicada (`built_at` do catalogo.json) tem mais de `STALE_DAYS` dias. Pega o silêncio,
@@ -129,8 +131,10 @@ ROUTES = Notice(
 
 
 def outcome(interval: str, generate: str) -> str:
-    """'falhou', 'ok' ou 'nada', a partir dos resultados dos jobs (success, failure, cancelled, skipped)."""
-    if interval == "failure" or generate == "failure":
+    """'falhou', 'ok' ou 'nada', a partir dos resultados dos jobs (success, failure, cancelled, skipped). O job do aviso só
+    roda em execução agendada (o `if` do workflow), e ali 'cancelled' conta como falha: é como termina o job que passa do
+    timeout-minutes ("GitHub automatically cancels it"). Pulado (o interval disse "ainda não") não diz nada."""
+    if {interval, generate} & {"failure", "cancelled"}:
         return "falhou"
     if generate == "success":
         return "ok"
@@ -138,9 +142,9 @@ def outcome(interval: str, generate: str) -> str:
 
 
 def weights_outcome(weights: str) -> str:
-    """'falhou', 'ok' ou 'nada' para o job weights. Pulado (não houve publicação) ou cancelado não diz nada: a
-    issue fica como está."""
-    return {"failure": "falhou", "success": "ok"}.get(weights, "nada")
+    """'falhou', 'ok' ou 'nada' para o job weights. Cancelado conta como falha, como em outcome(): o estudo que passa do
+    tempo termina assim. Pulado (não houve publicação) não diz nada: a issue fica como está."""
+    return {"failure": "falhou", "cancelled": "falhou", "success": "ok"}.get(weights, "nada")
 
 
 def stale_outcome(built_at: Optional[str], now: datetime, last_commit: Optional[datetime] = None) -> Tuple[str, str]:

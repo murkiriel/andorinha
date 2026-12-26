@@ -31,7 +31,8 @@
 #   uma geração depois. Falhar ou estourar o tempo aqui não muda nada do que foi publicado e não abre a issue "Geração
 #   falhando": o alert abre a "Estudo dos pesos falhando".
 # - alert: só em execução agendada, depois dos outros (ver o job). Duas issues fixas: "Geração falhando" e "Estudo dos
-#   pesos falhando". O que este workflow não vê de dentro (ele desligado ou sem disparar) é do vigia.yml.
+#   pesos falhando"; job cancelado conta como falha, porque é como termina o que passa do timeout-minutes. O que este
+#   workflow não vê de dentro (ele desligado ou sem disparar) é do vigia.yml.
 #
 # Reprodutível só a geração corrente: as actions vão fixadas pelo SHA do commit, com a tag em comentário (uma
 # tag pode ser movida), e as dependências Python saem do gerador/requirements.txt, travado com hashes.
@@ -240,8 +241,8 @@ jobs:
   alert:
     # Avisos, só em execução agendada (à mão não avisa: quem disparou está olhando). Roda por último, com o resultado de
     # todos os jobs (scripts/alert.py), e mexe em duas issues fixas:
-    # - "Geração falhando": abre (ou comenta) se o interval ou o generate falhou; comenta e fecha na primeira geração
-    #   que publicou. Sem isto, as gerações agendadas de 2026-11-03 a 2026-11-08 falharam sem ninguém saber.
+    # - "Geração falhando": abre (ou comenta) se o interval ou o generate falhou ou passou do tempo; comenta e fecha na
+    #   primeira geração que publicou. Sem isto, as gerações agendadas de 2026-11-03 a 2026-11-08 falharam sem ninguém saber.
     # - "Estudo dos pesos falhando": o mesmo para o job weights, que falha sem mexer no que foi publicado.
     needs: [interval, generate, weights]
     if: always() && github.event_name == 'schedule' && github.repository == 'Murkiriel/andorinha'

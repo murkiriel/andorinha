@@ -86,8 +86,10 @@ class OutcomeTest(unittest.TestCase):
         """O dia a dia: o interval diz "ainda não" e o build é pulado. Não é falha nem sucesso."""
         self.assertEqual("nada", alert.outcome("success", "skipped"))
 
-    def test_cancelled_by_hand(self):
-        self.assertEqual("nada", alert.outcome("success", "cancelled"))
+    def test_cancelled_is_how_a_job_that_ran_out_of_time_ends(self):
+        """O aviso só roda em execução agendada: o cancelamento à mão de um disparo à mão nem chega aqui."""
+        self.assertEqual("falhou", alert.outcome("success", "cancelled"))
+        self.assertEqual("falhou", alert.outcome("cancelled", "skipped"))
 
 
 class SyncTest(unittest.TestCase):
@@ -154,10 +156,12 @@ class WeightsOutcomeTest(unittest.TestCase):
     def test_study_that_passed(self):
         self.assertEqual("ok", alert.weights_outcome("success"))
 
+    def test_study_that_ran_out_of_time(self):
+        self.assertEqual("falhou", alert.weights_outcome("cancelled"))
+
     def test_study_that_did_not_run_says_nothing(self):
-        """Pulado (nada foi publicado) ou cancelado à mão: a issue fica como está."""
+        """Pulado (nada foi publicado): a issue fica como está."""
         self.assertEqual("nada", alert.weights_outcome("skipped"))
-        self.assertEqual("nada", alert.weights_outcome("cancelled"))
 
 
 class WeightsSyncTest(unittest.TestCase):

@@ -60,6 +60,35 @@ class PinnedDependenciesTest(unittest.TestCase):
         self.assertEqual(11, seen)
 
 
+class TokenTest(unittest.TestCase):
+    """O GITHUB_TOKEN escreve só onde precisa, e o checkout só o deixa no disco para quem faz push."""
+
+    def jobs(self):
+        for name, text in workflows().items():
+            text = text.replace("\r\n", "\n")
+            for found in re.findall(r"(?m)^  (\w[\w-]*):\n", text.split("\njobs:\n", 1)[1]):
+                yield f"{name}:{found}", job(text, found)
+
+    def test_writing_to_the_repository_is_given_job_by_job(self):
+        for name, text in workflows().items():
+            self.assertIn("\npermissions:\n  contents: read\n", text.replace("\r\n", "\n").split("\njobs:\n", 1)[0], name)
+        writers = [name for name, text in self.jobs() if "contents: write" in text]
+        self.assertEqual(["gerar.yml:generate", "gerar.yml:weights"], writers)
+
+    def test_only_the_job_that_pushes_keeps_the_token_on_disk(self):
+        keepers = []
+        for name, text in self.jobs():
+            for step in re.findall(r"- uses: actions/checkout@.*?(?=\n\n|\n      - |\Z)", text, flags=re.DOTALL):
+                if "persist-credentials: false" not in step:
+                    keepers.append(name)
+        self.assertEqual(["gerar.yml:generate"], keepers)
+
+    def test_every_job_has_a_time_limit(self):
+        """O padrão do GitHub são 6 horas: um teste que trava seguraria a máquina a tarde toda."""
+        for name, text in self.jobs():
+            self.assertRegex(text, r"(?m)^    timeout-minutes: \d+$", name)
+
+
 class CheckWorkflowTest(unittest.TestCase):
     """O workflow testes: os testes, o ruff e o mypy, com os mesmos comandos que o README manda rodar."""
 

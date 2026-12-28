@@ -66,8 +66,9 @@ on:
         type: string
         default: ""
 
+# Escrever no repositório é só de quem publica (generate) e de quem sobe o resultado do estudo (weights).
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: generate
@@ -89,6 +90,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ github.ref }}
+          persist-credentials: false
 
       - name: Idade da geração publicada
         id: age
@@ -102,6 +104,8 @@ jobs:
     # Imagem fixa, não ubuntu-latest: o passo que libera disco e o pyvalhalla fixado só valem para a imagem testada.
     runs-on: ubuntu-24.04
     timeout-minutes: 360
+    permissions:
+      contents: write  # a release e o commit do catálogo
     outputs:
       # O build_id da geração publicada (vazio se este disparo não publicou): o job weights só roda se houver.
       build_id: ${{ steps.release.outputs.build_id }}
@@ -117,7 +121,8 @@ jobs:
     steps:
       # O branch como está agora, como no interval, e não o commit do disparo: um run que esperou na fila atrás de outro
       # que publicou, ou foi refeito dias depois, partiria do catálogo velho (os pesos, as medidas e as contagens com que
-      # se compara), e o commit do catálogo dele daria conflito com o novo.
+      # se compara), e o commit do catálogo dele daria conflito com o novo. É o único checkout que deixa o token no disco,
+      # porque é o único job que faz push.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         id: code
         with:
@@ -215,6 +220,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ needs.generate.outputs.commit }}
+          persist-credentials: false
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
@@ -275,6 +281,8 @@ jobs:
       issues: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Issues "Geração falhando" e "Estudo dos pesos falhando"
         env:

@@ -144,6 +144,11 @@ class ReleaseTest(unittest.TestCase):
             publishing.release_state(self.gh, "2026-09-30-cb859dc3")
         self.assertEqual(1, len(self.gh.commands))  # não tentou criar nada
 
+    def test_a_404_of_another_address_is_not_mistaken_for_missing_release(self):
+        self.gh.fixed_error = (1, "HTTP 404: Not Found (https://api.github.com/repos/x/y/releases/7/assets)")
+        with self.assertRaises(publishing.GhError):
+            publishing.release_state(self.gh, "2026-09-30-cb859dc3")
+
 
 class RulesTest(unittest.TestCase):
     def test_anonymous_identity(self):

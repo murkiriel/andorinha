@@ -474,10 +474,17 @@ O `scripts/publish.py` não publica se:
   que a geração seguinte parte) falta ou não bate o sha256 do catálogo,
 - algum pacote perdeu mais de 5% dos tiles em relação ao `catalogo.json` publicado, ou mais de 10% quando o
   extrato vem de outra fonte que o da publicada (os recortes do openstreetmap.fr e da Geofabrik diferem na
-  fronteira: o AC perde 6,4% na Geofabrik, só de vias do Peru e da Bolívia) (`--accept-drop` para passar),
+  fronteira: o AC perde 6,4% na Geofabrik, só de vias do Peru e da Bolívia), ou, com a mesma fonte e o mesmo Valhalla,
+  mais de 5% do tamanho dos tiles abertos (as ruas de uma região apagadas no mapa não tiram tile nenhum; nas 11 trocas de
+  geração até 2026-12-27, a maior queda de um pacote foi de 0,01%). `--accept-drop` passa; no Actions, a entrada
+  `accept_drop` do disparo à mão,
 - a geração usa um OpenStreetMap mais antigo que o da publicada (`--accept-older` para passar),
 - já existe uma release PUBLICADA com o mesmo `build_id` (salvo a publicação que caiu antes do push, abaixo),
-- com `--commit`, o git do repositório não está com o e-mail anônimo do GitHub (`…@users.noreply.github.com`).
+- com `--commit`, o git do repositório não está com o e-mail anônimo do GitHub (`…@users.noreply.github.com`),
+- com `--push`, o `catalogo.json` do branch no GitHub já não é o do checkout: outra publicação saiu no meio, e o commit
+  desta daria conflito com a release já no ar. No Actions só acontece se alguém publicar de fora durante a geração: ela
+  parte da ponta do branch, não do commit do disparo, e as execuções vão uma de cada vez,
+- o README da raiz está sem os marcadores da tabela "Baixar por estado", que vai no mesmo commit.
 
 A release sobe como rascunho, sem arquivos; cada arquivo que ainda não está lá (ou está com outro tamanho ou sha256) sobe — os
 pacotes, os arquivos de apoio dos municípios, as medidas das rotas de referência (`rotas_medidas.json`), o

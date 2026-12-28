@@ -22,7 +22,8 @@ Não publica se:
 - alguma das duas tabelas de pesos (pesos_moto_municipios.csv e pesos_moto_estados.csv, que sobem na release e de que a
   geração seguinte parte) falta ou não bate o sha256 do catálogo,
 - algum pacote perdeu mais de 5% dos tiles em relação ao catalogo.json publicado, ou mais de 10% quando o extrato vem
-  de outra fonte que o da publicada (--accept-drop),
+  de outra fonte que o da publicada, ou mais de 5% do tamanho dos tiles com a mesma fonte e o mesmo Valhalla
+  (--accept-drop),
 - a geração usa um OpenStreetMap mais antigo que o da publicada (--accept-older),
 - já existe uma release PUBLICADA com o mesmo build_id (um rascunho é retomado), salvo quando o catalogo.json da raiz
   ainda não aponta para ela e ela confere com o catálogo dela: a publicação anterior caiu antes do push, e segue esse
@@ -84,7 +85,8 @@ def main() -> None:
     ap.add_argument("--release", action="store_true", help="sobe a release e grava o catalogo.json na raiz")
     ap.add_argument("--commit", action="store_true", help="commit do catalogo.json e do README (exige --release)")
     ap.add_argument("--push", action="store_true", help="push do commit (exige --commit)")
-    ap.add_argument("--accept-drop", action="store_true", help="publica mesmo com pacote que perdeu tiles")
+    ap.add_argument("--accept-drop", action="store_true",
+                    help="publica mesmo com pacote que perdeu tiles, ou o que há neles")
     ap.add_argument("--accept-older", action="store_true",
                     help="publica mesmo com OpenStreetMap mais antigo que o da geração publicada")
     ap.add_argument("--prune", action="store_true",

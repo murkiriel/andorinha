@@ -168,6 +168,13 @@ class ScheduledGenerationTest(unittest.TestCase):
         self.assertRegex(self.text, r"(?s)accept_routes:\n.*?type: boolean\n\s+default: false\n")
         self.assertIn("ANDORINHA_ACCEPT_ROUTES: ${{ inputs.accept_routes && '1' || '' }}\n", self.generate)
 
+    def test_a_drop_can_only_be_accepted_by_hand(self):
+        """A trava se mede contra a geração publicada: uma queda que é do mapa mesmo barra todo disparo agendado, e sem
+        esta entrada só passaria com uma geração feita fora do Actions."""
+        self.assertRegex(self.text, r"(?s)accept_drop:\n.*?type: boolean\n\s+default: false\n")
+        self.assertIn("ACCEPT_DROP: ${{ inputs.accept_drop && '--accept-drop' || '' }}\n", self.generate)
+        self.assertIn("python scripts/publish.py --release --commit --push $ACCEPT_DROP\n", self.generate)
+
     def test_the_measured_routes_are_kept_and_shown_even_if_the_generation_failed(self):
         step = self.generate[self.generate.index("- name: Guardar logs e medições"):]
         step = step[:step.index("\n\n")]

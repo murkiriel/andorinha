@@ -31,6 +31,36 @@ class DropsTest(unittest.TestCase):
         self.assertEqual([], drops(cat(GO=605), cat(GO=605, DF=23)))
 
 
+def with_bytes(size, valhalla="3.9.1", url="https://download.openstreetmap.fr/brazil.osm.pbf"):
+    """Um catálogo com 540 tiles em SP e a base, os dois de `size` bytes abertos."""
+    return {"valhalla_version": valhalla, "osm": {"url": url}, "base": {"tiles": 64, "bytes_tiles": 200_000_000},
+            "states": {"SP": {"tiles": 540, "bytes_tiles": size}}}
+
+
+class ContentDropsTest(unittest.TestCase):
+    """As ruas de uma região apagadas no mapa não tiram tile nenhum, só os deixam menores: a contagem não vê."""
+
+    def test_a_package_that_keeps_the_tiles_and_loses_what_is_in_them_blocks(self):
+        self.assertEqual(["SP: 500 -> 400 MB de tiles"], drops(with_bytes(500_000_000), with_bytes(400_000_000)))
+
+    def test_the_usual_variation_passes(self):
+        """Nas 11 trocas de geração até 2026-12-27, a maior queda de um pacote foi de 0,01%."""
+        self.assertEqual([], drops(with_bytes(500_000_000), with_bytes(480_000_000)))
+        self.assertEqual([], drops(with_bytes(500_000_000), with_bytes(520_000_000)))
+
+    def test_another_valhalla_or_another_source_is_not_comparable(self):
+        """Outro Valhalla grava os mesmos dados em outro tamanho, e o recorte de cada fonte traz mais ou menos ruas do país
+        vizinho nos mesmos tiles: aí só vale a contagem."""
+        before, after = with_bytes(500_000_000), 300_000_000
+        self.assertEqual([], drops(before, with_bytes(after, valhalla="3.9.3")))
+        self.assertEqual([], drops(before, with_bytes(after, url=GEOFABRIK)))
+
+    def test_a_package_that_lost_tiles_is_said_once(self):
+        after = with_bytes(300_000_000)
+        after["states"]["SP"]["tiles"] = 300
+        self.assertEqual(["SP: 540 -> 300 tiles"], drops(with_bytes(500_000_000), after))
+
+
 
 class LicenseFileTest(unittest.TestCase):
     """LICENCA-DADOS.txt sobe em cada release, ao lado dos pacotes, para quem baixa só os arquivos receber a licença e

@@ -129,7 +129,7 @@ def release_state(gh: Gh, tag: str) -> Tuple[str, Dict[str, Tuple[int, Optional[
     args = ["release", "view", tag, "--json", "isDraft,assets"]
     code, output, error = gh(args)
     if code != 0:
-        if "not found" in error.lower():
+        if "release not found" in error.lower():
             return "inexistente", {}
         raise GhError(f"gh {' '.join(args)} falhou (código {code}): {error.strip() or output.strip()}")
     data = json.loads(output)
@@ -147,7 +147,7 @@ def uploaded(assets: Dict[str, Tuple[int, Optional[str]]], file: Path) -> bool:
 
 
 def publish_release(gh: Gh, tag: str, files: List[Path], title: str, notes: str) -> None:
-    """Cria (ou retoma) o rascunho, sobe o que falta e publica. Levanta ReleaseJaPublicada ou ErroGh."""
+    """Cria (ou retoma) o rascunho, sobe o que falta e publica. Levanta ReleaseAlreadyPublished ou GhError."""
     state, assets = release_state(gh, tag)
     if state == "publicada":
         raise ReleaseAlreadyPublished(f"a release {tag} já está publicada; gere de novo (outro build_id) "
@@ -319,8 +319,10 @@ def flags_problem(release: bool, commit: bool, push: bool, prune: bool = False,
     return None
 
 
-# Queda máxima de tiles de um pacote em relação ao catálogo publicado. Uma fonte quebrada (extrato truncado, malha
-# errada) aparece assim; o OSM de um mês para o outro varia bem menos.
+# Queda máxima de um pacote em relação ao catálogo publicado, em número de tiles e no tamanho deles abertos. Uma fonte
+# quebrada (extrato truncado, malha errada) aparece no número; as ruas de uma região apagadas no mapa, só no tamanho. O OSM
+# de uma semana para a outra varia bem menos: nas 11 trocas de geração até 2026-12-27, o tamanho de um pacote caiu no máximo
+# 0,01%.
 MAX_DROP = 0.05
 # Com o extrato de outra fonte que o da publicada (openstreetmap.fr <-> Geofabrik), a folga é maior: os recortes diferem
 # na fronteira. Em 2026-11-08, a Geofabrik deu 11 tiles a menos no AC (172 -> 161, -6,4%), só de vias do lado peruano e
@@ -422,8 +424,12 @@ def entries(cat: dict) -> dict:
 
 
 def drops(published: dict, updated: dict, max_drop: float = MAX_DROP) -> List[str]:
-    """Pacotes do catálogo publicado que sumiram do novo ou perderam mais que max_queda dos tiles."""
+    """Pacotes do catálogo publicado que sumiram do novo ou perderam mais que `max_drop` dos tiles, ou do tamanho deles.
+    O tamanho só se compara com o mesmo Valhalla (outro grava os mesmos dados em outro tamanho) e a mesma fonte (o recorte
+    de cada uma traz mais ou menos ruas do país vizinho nos mesmos tiles)."""
     out = []
+    same_making = (published.get("valhalla_version"), _extract_host(published)) == \
+                  (updated.get("valhalla_version"), _extract_host(updated))
     updated_entries = entries(updated)
     for name, old in sorted(entries(published).items()):
         current = updated_entries.get(name)
@@ -431,6 +437,8 @@ def drops(published: dict, updated: dict, max_drop: float = MAX_DROP) -> List[st
             out.append(f"{name}: sumiu do catálogo")
         elif current["tiles"] < old["tiles"] * (1 - max_drop):
             out.append(f"{name}: {old['tiles']} -> {current['tiles']} tiles")
+        elif same_making and current.get("bytes_tiles", 0) < old.get("bytes_tiles", 0) * (1 - max_drop):
+            out.append(f"{name}: {old['bytes_tiles'] / 1e6:.0f} -> {current['bytes_tiles'] / 1e6:.0f} MB de tiles")
     return out
 
 

@@ -57,6 +57,10 @@ on:
         description: "Publicar mesmo com quebra nas rotas de referência. Só depois de conferir que foi o mapa que mudou."
         type: boolean
         default: false
+      accept_drop:
+        description: "Publicar mesmo com um estado que encolheu além do limite. Só depois de conferir que foi o mapa que mudou."
+        type: boolean
+        default: false
       weights_batch:
         description: "Municípios do lote do estudo dos pesos, que roda depois da publicação (ex.: 20 para testar). Vazio: 600."
         type: string
@@ -185,10 +189,11 @@ jobs:
         working-directory: gerador
         env:
           GH_TOKEN: ${{ github.token }}
+          ACCEPT_DROP: ${{ inputs.accept_drop && '--accept-drop' || '' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          python scripts/publish.py --release --commit --push
+          python scripts/publish.py --release --commit --push $ACCEPT_DROP
           echo "build_id=$(python -c "import json; print(json.load(open('data/dist/catalogo.json'))['build_id'])")" >> "$GITHUB_OUTPUT"
 
   weights:

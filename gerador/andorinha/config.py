@@ -39,8 +39,8 @@ VALHALLA_MOBILE_AAR_SHA256 = "5c3118b51ff4b17655d6239a5e3f2ebdb0c36c0da3ba34a771
 VALHALLA_MOBILE_ABIS = ("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
 
 # Extrato do Brasil, de uma destas fontes, na ordem de OSM_SOURCES: a primeira que entregar um extrato conferido pelo
-# md5 vale; se uma falha (fora do ar, tempo esgotado, lenta demais, md5 que não confere), a geração tenta a seguinte e
-# avisa no log.
+# md5 vale; se uma falha (fora do ar, tempo esgotado, lenta demais, parada, md5 que não confere), a geração tenta a
+# seguinte e avisa no log.
 # As duas recortam o país inteiro, ilhas oceânicas inclusive (conferido contra a malha do IBGE em 2026-11-08); a
 # divisão por UF vem da malha, não do recorte da fonte. ANDORINHA_OSM_SOURCES muda a ordem (ex.: "geofabrik").
 OSM_SOURCES = tuple(s.strip() for s in (os.environ.get("ANDORINHA_OSM_SOURCES") or "openstreetmap.fr,geofabrik")
@@ -67,6 +67,9 @@ OSM_DOWNLOAD_MINUTES = 90
 # O openstreetmap.fr troca o extrato todo dia por volta de 01:00 UTC, e a Geofabrik também: o normal é menos de 30 h.
 # Em 2026-11-22 a geração usou o extrato de 21/11 sem aviso nenhum.
 OSM_MAX_AGE_HOURS = 36
+# Com isto, em dias, a fonte parou: responde como sempre, com os dados de antes, e a geração passa à seguinte (se todas
+# pararam, falha). O openstreetmap.fr pula um dia ou outro: nas 12 gerações até 2026-12-27, o extrato tinha até 52 h.
+OSM_STOPPED_DAYS = 5
 
 # Malha oficial das UFs (API de malhas do IBGE, v3, qualidade máxima): decide em que pacote cada tile entra. A geração
 # usa só a cópia no repositório, baixada desta URL em 2026-11-08 (1.001.279 bytes, as 27 UFs, idêntica à de 2026-09-30,

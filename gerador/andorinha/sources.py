@@ -1,8 +1,8 @@
 """Fontes: o extrato do Brasil no OpenStreetMap (baixado) e a malha das UFs do IBGE (cópia versionada).
 
 O extrato vem da primeira fonte de `config.OSM_SOURCES` que entregar um arquivo conferido pelo md5 publicado: o
-openstreetmap.fr e, se ele falhar (fora do ar, tempo esgotado, md5 que não confere), a Geofabrik. Nas duas, o extrato
-só é baixado de novo quando há versão mais nova que a local.
+openstreetmap.fr e, se ele falhar (fora do ar, tempo esgotado, md5 que não confere) ou tiver parado de atualizar, a
+Geofabrik. Nas duas, o extrato só é baixado de novo quando há versão mais nova que a local.
 
 O openstreetmap.fr troca o extrato uma vez por dia (por volta de 01:00 UTC), sempre na mesma URL. Se a troca acontece
 durante o download (~25 min), o arquivo baixado é o novo e o md5 lido antes é o velho: nesse caso o md5 e a data são
@@ -59,6 +59,18 @@ def _published_md5(url: str, attempts: int = 3, timeout: float = 60) -> str:
     return text.split()[0].lower()
 
 
+def _now() -> datetime:  # os testes trocam
+    return datetime.now(timezone.utc)
+
+
+def _refuse_stopped(timestamp: str) -> None:
+    """Levanta net.DownloadError se os dados são de config.OSM_STOPPED_DAYS atrás ou mais: a fonte responde, mas parou.
+    Sem isto, o mesmo mapa sairia como geração nova toda semana, com tudo verde e a outra fonte em dia."""
+    days = (_now() - datetime.strptime(timestamp, TIMESTAMP_FORMAT).replace(tzinfo=timezone.utc)).days
+    if days >= config.OSM_STOPPED_DAYS:
+        raise net.DownloadError(f"fonte parada: os dados são de {timestamp}, {days} dias atrás")
+
+
 def _published() -> Tuple[str, str]:
     """(timestamp, md5) do extrato publicado agora no openstreetmap.fr."""
     return _state_timestamp(config.OSM_STATE_URL), _published_md5(config.OSM_MD5_URL)
@@ -81,6 +93,7 @@ def _local_matches(pbf: Path, local_meta: Path, md5: str) -> bool:
 
 def _from_openstreetmap_fr(pbf: Path, local_meta: Path) -> Extract:
     timestamp, md5 = _published()
+    _refuse_stopped(timestamp)
     if _local_matches(pbf, local_meta, md5):
         print(f"[osm] extrato local já é o mais novo ({timestamp})")
         return config.OSM_PBF_URL, timestamp, md5
@@ -135,15 +148,20 @@ def _geofabrik_candidates() -> List[str]:
     return urls
 
 
+def _midnight(url: str) -> str:
+    """A meia-noite (UTC) do dia no nome de um arquivo datado: o mais cedo que os dados dele podem ser."""
+    day = DATED.search(url)
+    assert day is not None
+    return datetime.strptime(day.group(1), "%y%m%d").strftime(TIMESTAMP_FORMAT)
+
+
 def _dated_timestamp(pbf: Path, url: str) -> str:
     """A hora dos dados do arquivo baixado: a do cabeçalho do PBF. Se ele não dá, a meia-noite (UTC) do dia do nome do
     arquivo, que é o mais cedo possível, e o log avisa."""
     try:
         return pbf_header.file_timestamp(pbf)
     except (pbf_header.PbfHeaderError, OSError) as e:
-        day = DATED.search(url)
-        assert day is not None
-        stamp = datetime.strptime(day.group(1), "%y%m%d").strftime(TIMESTAMP_FORMAT)
+        stamp = _midnight(url)
         print(f"[osm] AVISO: o cabeçalho de {url.rsplit('/', 1)[-1]} não deu a hora dos dados ({e}); usando "
               f"{stamp}, a meia-noite do dia do nome do arquivo")
         return stamp
@@ -154,11 +172,12 @@ def _from_geofabrik(pbf: Path, local_meta: Path) -> Extract:
     for url in _geofabrik_candidates():
         name = url.rsplit("/", 1)[-1]
         try:
+            _refuse_stopped(_midnight(url))
             # uma tentativa: sem resposta, passa ao anterior na hora (nada de esperar 10 e 20 s)
             md5 = _published_md5(url + ".md5", attempts=1, timeout=30)
-        except net.DownloadError as e:
+        except (net.DownloadError, ValueError) as e:  # ValueError: seis dígitos que não são um dia
             skipped.append(f"{name}: {e}")
-            print(f"[osm] Geofabrik: {name} não responde ({e}); tentando o anterior")
+            print(f"[osm] Geofabrik: {name} não serve ({e}); tentando o anterior")
             continue
         if not _local_matches(pbf, local_meta, md5):
             print(f"[osm] baixando {name} da Geofabrik...")
@@ -177,7 +196,7 @@ def _from_geofabrik(pbf: Path, local_meta: Path) -> Extract:
         timestamp = _dated_timestamp(pbf, url)
         print(f"[osm] Geofabrik: {name}, dados de {timestamp}" + (f" (pulados: {'; '.join(skipped)})" if skipped else ""))
         return url, timestamp, md5
-    raise RuntimeError("nenhum arquivo datado da Geofabrik respondeu: " + "; ".join(skipped))
+    raise RuntimeError("nenhum arquivo datado da Geofabrik serviu: " + "; ".join(skipped))
 
 
 SOURCES: Dict[str, Callable[[Path, Path], Extract]] = {

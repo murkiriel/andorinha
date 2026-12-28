@@ -40,6 +40,7 @@ class ExtractTest(unittest.TestCase):
                          mock.patch.object(config, "OSM_MD5_URL", s.url("/x.md5")),
                          mock.patch.object(config, "OSM_PBF_URL", s.url("/x.pbf")),
                          mock.patch.object(config, "OSM_SOURCES", ("openstreetmap.fr",)),  # sem a reserva
+                         mock.patch.object(sources, "_now", lambda: datetime(2026, 9, 29, 13, tzinfo=timezone.utc)),
                          mock.patch.object(sources, "RETRY_DELAY", 0)]
         for p in self._patches:
             p.start()
@@ -121,8 +122,9 @@ def serve_geofabrik(s: FakeServer, days=None, latest: str = "261107", listed=Non
 
 
 class SourcesTestCase(unittest.TestCase):
-    """Um servidor local com as duas fontes: o openstreetmap.fr em /fr/ e a Geofabrik em /gf/."""
+    """Um servidor local com as duas fontes: o openstreetmap.fr em /fr/ e a Geofabrik em /gf/. `now` é a hora da geração."""
     order = ("openstreetmap.fr", "geofabrik")
+    now = datetime(2026, 11, 8, 13, tzinfo=timezone.utc)
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -141,6 +143,7 @@ class SourcesTestCase(unittest.TestCase):
                          mock.patch.object(config, "GEOFABRIK_LATEST_URL", s.url("/gf/brazil-latest.osm.pbf")),
                          mock.patch.object(config, "GEOFABRIK_LISTING_URL", s.url("/gf/brazil/")),
                          mock.patch.object(config, "OSM_SOURCES", self.order),
+                         mock.patch.object(sources, "_now", lambda: self.now),
                          mock.patch.object(sources, "RETRY_DELAY", 0)]
         for p in self._patches:
             p.start()
@@ -275,6 +278,12 @@ class GeofabrikTest(SourcesTestCase):
             self.assertIn(f"brazil-{day}.osm.pbf", message)
         self.assertFalse(self.pbf.exists())
 
+    def test_a_listed_name_that_is_not_a_day_goes_to_the_previous(self):
+        serve_geofabrik(self.server, listed=["261107", "269945"])
+        self.server.code["/gf/brazil-latest.osm.pbf"] = 404
+        self.assertEqual(self.dated("261107"), self.extract()["url"])
+        self.assertEqual(0, self.requested("/gf/brazil/brazil-269945"))
+
     def test_candidates_are_in_order_without_repeats(self):
         serve_geofabrik(self.server, days={}, latest="261108", listed=["261105", "261106", "261107", "261108", "261109"])
         with mock.patch.object(config, "GEOFABRIK_LISTED_DATES", 3):
@@ -354,6 +363,7 @@ class OldExtractNoteTest(unittest.TestCase):
 
     def test_limit_comes_from_the_config(self):
         self.assertEqual(36, config.OSM_MAX_AGE_HOURS)
+        self.assertLess(config.OSM_MAX_AGE_HOURS, config.OSM_STOPPED_DAYS * 24)  # a nota vem antes de trocar de fonte
 
 
 class FallbackTest(SourcesTestCase):
@@ -417,6 +427,29 @@ class FallbackTest(SourcesTestCase):
         self.assertEqual(self.dated("261107"), meta["url"])
         self.assertEqual(1, self.hits("/fr/x.pbf"))
         self.assertIn("lento demais", self.log)
+
+    def test_first_source_that_stopped_updating_uses_the_next(self):
+        """Uma fonte que parou responde como sempre, com os dados de antes: o mesmo mapa sairia como geração nova toda
+        semana, com tudo verde e a reserva em dia."""
+        self.server.files["/fr/state.txt"] = b"sequenceNumber=1\ntimestamp=2026-11-03T00\\:33\\:49Z\n"  # 5 dias e 12 h
+        meta = self.extract()
+        self.assertEqual(self.dated("261107"), meta["url"])
+        self.assertEqual(0, self.requested("/fr/x.pbf"))  # visto antes de baixar
+        self.assertIn("fonte parada", self.log)
+
+    def test_first_source_a_few_days_late_is_still_used(self):
+        """O openstreetmap.fr pula um dia ou outro (até 52 h nas gerações de 2026): trocar de fonte à toa mexe na fronteira."""
+        self.server.files["/fr/state.txt"] = b"sequenceNumber=1\ntimestamp=2026-11-04T00\\:33\\:49Z\n"  # 4 dias e 12 h
+        self.assertEqual(self.server.url("/fr/x.pbf"), self.extract()["url"])
+        self.assertEqual(0, self.requested("/gf/"))
+
+    def test_all_sources_stopped_fails_without_downloading(self):
+        """Nada de novo a publicar: a geração falha, a issue abre, e a publicada continua no ar."""
+        self.now = datetime(2026, 11, 15, 13, tzinfo=timezone.utc)
+        with self.assertRaises(RuntimeError) as ctx:
+            sources.osm_extract()
+        self.assertEqual(2, str(ctx.exception).count("fonte parada"))
+        self.assertEqual(0, self.requested("/fr/x.pbf") + self.requested("/gf/brazil/brazil-261107"))
 
     def test_all_sources_down_fails_naming_each_one(self):
         self.server.code["/fr/state.txt"] = 503

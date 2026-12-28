@@ -55,7 +55,7 @@ geração à mão no meio da semana não adia a do domingo. São dois horários,
 pula disparos agendados sem avisar: o segundo cobre o primeiro e, se o primeiro já publicou, só confere a data e para.
 Disparado à mão, gera na hora e só publica com `publish` marcado. Num fork, o agendamento não gera.
 
-Quem avisa são quatro issues fixas, que abrem e fecham sozinhas; quem acompanha o repositório recebe a notificação (a
+Quem avisa são cinco issues fixas, que abrem e fecham sozinhas; quem acompanha o repositório recebe a notificação (a
 lógica fica em `andorinha/alert.py`). Só contam as que o robô do Actions abriu, ou o dono do repositório: num repositório
 público, qualquer pessoa pode abrir uma com o mesmo título. Duas são do job `alert` do `gerar`, que roda por último em todo
 disparo agendado (`scripts/alert.py`):
@@ -64,13 +64,16 @@ disparo agendado (`scripts/alert.py`):
 - **"Estudo dos pesos falhando"**: o `weights` falhou, no todo ou em alguma unidade (um município que derruba o Valhalla, um
   estado que não entrou; o resto do lote sobe). Nada do que foi publicado muda.
 
-As outras duas dependem só do que está publicado e são de outro workflow, o `vigia` (`.github/workflows/vigia.yml`,
+As outras três dependem só do que está publicado e são de outro workflow, o `vigia` (`.github/workflows/vigia.yml`,
 `scripts/watch.py`), todo dia às 18:53 de Brasília. Fica separado porque um aviso dentro do `gerar` cala junto quando ele
 está desligado, com erro no arquivo ou sem disparar:
 - **"Publicação parada"**: a geração publicada tem mais de 9 dias (os 7 do ciclo e 2 de folga), ou o `catalogo.json` não
   existe ou não se lê. Diz o que conferir, em ordem, ganha um comentário por semana e fecha quando sai uma geração nova.
 - **"Rotas de referência fora da faixa"**: ver [Rotas de referência](#rotas-de-referência). O texto acompanha a lista, e só
   uma rota nova nela vira comentário; fecha quando todas estão na faixa.
+- **"Release diferente do catálogo"**: um dos arquivos que o catálogo descreve sumiu da release, ou está com outro tamanho ou
+  sha256 (o que o GitHub informa, sem baixar nada). A publicação confere cada um antes de a release ir ao ar; depois, só
+  quem tentasse baixar aquele estado saberia. Um comentário por semana, e fecha quando os dois batem.
 
 Num repositório público, o GitHub desliga todos os agendamentos depois de 60 dias sem atividade, o do `vigia` também.
 Cada geração publicada é um commit, então isso só acontece com a publicação parada há quase dois meses: a issue, aberta

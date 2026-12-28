@@ -1,6 +1,7 @@
-"""Os avisos nas issues fixas ("Geração falhando", "Estudo dos pesos falhando", "Publicação parada" e "Rotas de
-referência fora da faixa"), abertas, comentadas e fechadas pelos workflows gerar e vigia. Nenhum teste chama o `gh` de
-verdade nem a rede."""
+"""Os avisos nas issues fixas ("Geração falhando", "Estudo dos pesos falhando", "Publicação parada", "Rotas de referência
+fora da faixa" e "Release diferente do catálogo"), abertas, comentadas e fechadas pelos workflows gerar e vigia. Nenhum
+teste chama o `gh` de verdade nem a rede."""
+import copy
 import importlib.util
 import io
 import json
@@ -11,6 +12,7 @@ from contextlib import redirect_stdout
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest import mock
 
 GENERATOR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(GENERATOR))
@@ -20,11 +22,27 @@ RUN = "https://github.com/murkiriel/andorinha/actions/runs/123"
 NOW = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
 
 
+# Um catálogo com um arquivo de cada tipo, e a release dele no ar, como o gh a mostra.
+PUBLISHED = {
+    "build_id": "2026-11-29-aaaaaaaa", "built_at": "2026-11-29T17:30:00Z", "release_url": "https://exemplo/",
+    "base": {"file": "andorinha-base.tar.zst", "bytes": 10, "sha256": "a1"},
+    "states": {"DF": {"file": "andorinha-DF.tar.zst", "bytes": 20, "sha256": "b2"}},
+    "municipalities": {"weights": {"sha256": "c3"}, "states": {
+        "DF": {"file": "andorinha-municipios-DF.geojson.zst", "bytes": 30, "sha256": "d4"}}}}
+RELEASE = {"isDraft": False, "assets": [
+    {"name": "andorinha-base.tar.zst", "size": 10, "digest": "sha256:a1"},
+    {"name": "andorinha-DF.tar.zst", "size": 20, "digest": "sha256:b2"},
+    {"name": "pesos_moto_municipios.csv", "size": 40, "digest": "sha256:c3"},
+    {"name": "andorinha-municipios-DF.geojson.zst", "size": 30, "digest": "sha256:d4"},
+    {"name": "LICENCA-DADOS.txt", "size": 50, "digest": "sha256:e5"}]}
+
+
 class FakeGh:
-    """Imita o `gh issue list/create/comment/edit/close` usado pelos avisos. `now` é o relógio do GitHub: o `updatedAt`
-    de uma issue é a última vez em que algo a mudou."""
+    """Imita o `gh issue list/create/comment/edit/close` e o `gh release view` usados pelos avisos. `now` é o relógio do
+    GitHub: o `updatedAt` de uma issue é a última vez em que algo a mudou."""
 
     def __init__(self):
+        self.release = copy.deepcopy(RELEASE)  # None: não existe
         self.issues = {}  # número -> {"title", "state", "body", "comments", "updatedAt", "author"}
         self.commands = []
         self.fixed_error = None  # (código, stderr) para qualquer comando
@@ -49,6 +67,8 @@ class FakeGh:
         if self.fixed_error:
             return self.fixed_error[0], "", self.fixed_error[1]
         action = args[1]
+        if args[0] == "release":
+            return (0, json.dumps(self.release), "") if self.release else (1, "", "release not found")
         if action == "list":
             state = self.value(args, "--state").upper()
             fields = self.value(args, "--json").split(",")
@@ -389,6 +409,64 @@ class RoutesTest(unittest.TestCase):
         self.assertEqual("já aberta", self.sync(foz_curitiba=foz))
 
 
+class ReleaseTest(unittest.TestCase):
+    """A issue "Release diferente do catálogo": depois da publicação, ninguém mais olhava se os arquivos seguem lá."""
+
+    def setUp(self):
+        self.gh = FakeGh()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.catalog = Path(tmp.name) / "catalogo.json"
+        self.catalog.write_text(json.dumps(PUBLISHED), encoding="utf-8")
+
+    def outcome(self):
+        return alert.release_outcome(self.gh, self.catalog)
+
+    def test_a_release_with_every_file_of_the_catalog_is_ok(self):
+        self.assertEqual(("ok", "a release 2026-11-29-aaaaaaaa tem os 4 arquivos que o catálogo descreve"), self.outcome())
+
+    def test_a_file_that_is_gone_or_changed_is_told_by_name(self):
+        for change in ({"name": "outro"}, {"size": 21}, {"digest": "sha256:ff"}):
+            self.gh.release = copy.deepcopy(RELEASE)
+            self.gh.release["assets"][1].update(change)
+            result, detail = self.outcome()
+            self.assertEqual("falhou", result, change)
+            self.assertIn("andorinha-DF.tar.zst", detail)
+            self.assertNotIn("andorinha-base.tar.zst", detail)
+
+    def test_a_long_list_is_cut(self):
+        self.gh.release["assets"] = []
+        with mock.patch.object(alert, "LISTED_FILES", 3):
+            self.assertRegex(self.outcome()[1], r"andorinha-base\.tar\.zst.* e mais 1$")
+
+    def test_a_release_off_the_air_is_told(self):
+        for release in (None, {**RELEASE, "isDraft": True}):
+            self.gh.release = release
+            result, detail = self.outcome()
+            self.assertEqual(("falhou", True), (result, "não está no ar" in detail))
+
+    def test_not_knowing_is_no_reason_for_an_issue(self):
+        """O GitHub fora do ar, ou nenhum catálogo que dê para ler (que é assunto da "Publicação parada")."""
+        self.gh.fixed_error = (1, "HTTP 401: Bad credentials")
+        self.assertEqual("nada", self.outcome()[0])
+        self.assertIn("Bad credentials", self.outcome()[1])
+        self.gh.fixed_error = None
+        for text in ("{", "[]", "{}"):
+            self.catalog.write_text(text, encoding="utf-8")
+            self.assertEqual("nada", self.outcome()[0], text)
+        self.catalog.unlink()
+        self.assertEqual("nada", self.outcome()[0])
+
+    def test_the_issue_says_which_file_and_what_to_do(self):
+        self.gh.release["assets"].pop(1)
+        result, detail = self.outcome()
+        self.assertEqual("aberta", alert.sync(self.gh, result, RUN, NOW, alert.BROKEN, detail))
+        [issue] = self.gh.issues.values()
+        self.assertEqual("Release diferente do catálogo", issue["title"])
+        for text in ("andorinha-DF.tar.zst", "/actions/workflows/gerar.yml", "Run workflow", RUN):
+            self.assertIn(text, issue["body"])
+
+
 def load_script(name):
     spec = importlib.util.spec_from_file_location(f"{name}_script", GENERATOR / "scripts" / f"{name}.py")
     script = importlib.util.module_from_spec(spec)
@@ -472,7 +550,7 @@ class WatchScriptTest(unittest.TestCase):
         self.measures = routes.measures_json(book, {p.id: dict(p.expected) for p in book.pairs}, "")
 
     def set_built_at(self, built_at):
-        self.catalog.write_text(json.dumps({"built_at": built_at, "release_url": "https://exemplo/"}), encoding="utf-8")
+        self.catalog.write_text(json.dumps({**PUBLISHED, "built_at": built_at}), encoding="utf-8")
 
     def run_script(self):
         out = io.StringIO()
@@ -485,8 +563,15 @@ class WatchScriptTest(unittest.TestCase):
         return sorted(i["title"] for i in self.gh.issues.values() if i["state"] == "OPEN")
 
     def test_a_good_day_only_reads_the_issue_list(self):
-        self.assertIn("a geração publicada é de 2026-11-29T17:30:00Z (0,8 dias) -> ok", self.run_script())
-        self.assertEqual([["issue", "list"]] * 2, [c[:2] for c in self.gh.commands])
+        log = self.run_script()
+        self.assertIn("a geração publicada é de 2026-11-29T17:30:00Z (0,8 dias) -> ok", log)
+        self.assertIn("tem os 4 arquivos que o catálogo descreve -> ok", log)
+        self.assertEqual([["release", "view"]] + [["issue", "list"]] * 3, [c[:2] for c in self.gh.commands])
+
+    def test_a_file_missing_from_the_release_opens_its_own_issue(self):
+        self.gh.release["assets"].pop(0)
+        self.run_script()
+        self.assertEqual(["Release diferente do catálogo"], self.titles())
 
     def test_a_stale_publication_opens_the_issue_with_the_day_everything_stops(self):
         self.set_built_at("2026-11-15T17:30:00Z")

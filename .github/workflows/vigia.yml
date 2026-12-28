@@ -1,8 +1,10 @@
-# Confere todo dia o que está publicado e põe duas issues fixas de acordo (scripts/watch.py):
+# Confere todo dia o que está publicado e põe três issues fixas de acordo (scripts/watch.py):
 # - "Publicação parada": a geração publicada (built_at do catalogo.json) tem mais de 9 dias, os 7 do ciclo e 2 de folga.
 #   Diz o que conferir, em ordem; um comentário por semana enquanto seguir parada; fecha quando sai uma geração nova.
 # - "Rotas de referência fora da faixa": as medidas que a geração publicada levou na release (rotas_medidas.json) contra
 #   gerador/rotas_referencia.json. Abre uma vez e acompanha a lista; fecha quando todas estão na faixa.
+# - "Release diferente do catálogo": um arquivo que o catálogo publicado descreve sumiu da release, ou mudou. Um comentário
+#   por semana; fecha quando os dois batem.
 #
 # Fica fora do gerar de propósito: um aviso dentro dele cala junto quando o gerar está desligado, com erro no arquivo ou
 # sem disparar. Falha de uma geração que rodou é assunto do job alert do gerar (issue "Geração falhando").
@@ -34,7 +36,7 @@ jobs:
           ref: main
           persist-credentials: false
 
-      - name: Issues "Publicação parada" e "Rotas de referência fora da faixa"
+      - name: Issues do que está publicado
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

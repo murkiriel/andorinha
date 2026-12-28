@@ -2,9 +2,10 @@
 
     python scripts/watch.py --run-url https://github.com/.../runs/123
 
-Duas issues: "Publicação parada" (a idade da geração publicada, lida de `--catalog`) e "Rotas de referência fora da
-faixa" (as medidas que ela levou na release, contra rotas_referencia.json). A lógica fica em andorinha/alert.py; o gh
-precisa de GH_TOKEN com permissão de escrever issues.
+Três issues: "Publicação parada" (a idade da geração publicada, lida de `--catalog`), "Rotas de referência fora da faixa"
+(as medidas que ela levou na release, contra rotas_referencia.json) e "Release diferente do catálogo" (os arquivos que ele
+descreve ainda estão na release?). A lógica fica em andorinha/alert.py; o gh precisa de GH_TOKEN com permissão de escrever
+issues.
 """
 from __future__ import annotations
 
@@ -42,7 +43,9 @@ def main(argv: Optional[Sequence[str]] = None, gh: alert.Gh = alert.gh_real, now
     moment = now or datetime.now(timezone.utc)
     stale, age = alert.stale_outcome(schedule.catalog_built_at(args.catalog), moment, commit_date())
     routes, changes = alert.routes_outcome(args.catalog, fetch)
-    alert.sync_all(gh, args.run_url, moment, [(alert.STALE, stale, age, age), (alert.ROUTES, routes, changes, changes)])
+    release, files = alert.release_outcome(gh, args.catalog)
+    alert.sync_all(gh, args.run_url, moment, [(alert.STALE, stale, age, age), (alert.ROUTES, routes, changes, changes),
+                                              (alert.BROKEN, release, files, files)])
 
 
 if __name__ == "__main__":

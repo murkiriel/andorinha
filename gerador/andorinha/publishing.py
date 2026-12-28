@@ -205,6 +205,25 @@ def publish_release(gh: Gh, tag: str, files: List[Path], title: str, notes: str)
     _run(gh, ["release", "edit", tag, "--draft=false"], ATTEMPTS)
 
 
+def described_files(cat: dict) -> List[dict]:
+    """Os arquivos da release que o catálogo descreve: os pacotes, os arquivos de apoio dos municípios e as tabelas de
+    pesos (destas ele só diz o sha256). Cada um com `file`, `sha256` e, menos nas tabelas, `bytes`."""
+    described = [item for e in entries(cat).values() for item in [e] + ([e["zstd"]] if e.get("zstd") else [])]
+    described += list(municipality_entries(cat).values())
+    return described + [{"file": name, "sha256": sha256} for name, sha256 in weights_tables(cat).items()]
+
+
+def mismatches(cat: dict, assets: Dict[str, Tuple[int, Optional[str]]]) -> List[str]:
+    """Os nomes dos arquivos que o catálogo descreve e que `assets` (de `release_state`) não tem, ou tem com outro tamanho
+    ou sha256. Um de que o GitHub não diga o sha256 é comparado só pelo tamanho."""
+    wrong = []
+    for item in described_files(cat):
+        size, sha256 = assets.get(item["file"], (None, None))
+        if size is None or item.get("bytes", size) != size or sha256 not in (None, item["sha256"]):
+            wrong.append(item["file"])
+    return wrong
+
+
 def published_catalog(gh: Gh, tag: str, valhalla_version: str) -> str:
     """O texto do catalogo.json da release publicada `tag`, se ela está inteira segundo ele: cada arquivo que ele
     descreve está nela, do mesmo tamanho e com o mesmo sha256. É o que vai para a raiz quando a publicação anterior caiu
@@ -218,14 +237,7 @@ def published_catalog(gh: Gh, tag: str, valhalla_version: str) -> str:
     if cat["build_id"] != tag or cat["valhalla_version"] != valhalla_version:
         raise ReleaseAlreadyPublished(f"o catálogo da release {tag} é da geração {cat['build_id']}, com o Valhalla "
                                       f"{cat['valhalla_version']}, e não da que acaba de ser feita")
-    described = [item for e in entries(cat).values() for item in [e] + ([e["zstd"]] if e.get("zstd") else [])]
-    described += list(municipality_entries(cat).values())
-    described += [{"file": name, "sha256": sha256} for name, sha256 in weights_tables(cat).items()]
-    wrong = []
-    for item in described:
-        size, sha256 = assets.get(item["file"], (None, None))
-        if size is None or item.get("bytes", size) != size or sha256 not in (None, item["sha256"]):
-            wrong.append(item["file"])
+    wrong = mismatches(cat, assets)
     if wrong:
         raise ReleaseAlreadyPublished(f"a release {tag} não confere com o catálogo dela em {', '.join(wrong[:5])}")
     return text

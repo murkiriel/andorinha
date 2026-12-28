@@ -1,5 +1,5 @@
-"""Avisos em issues fixas do repositório: "Geração falhando", "Estudo dos pesos falhando", "Publicação parada" e "Rotas
-de referência fora da faixa".
+"""Avisos em issues fixas do repositório: "Geração falhando", "Estudo dos pesos falhando", "Publicação parada", "Rotas de
+referência fora da faixa" e "Release diferente do catálogo".
 
 De 2026-11-03 a 2026-11-08, 11 gerações agendadas falharam (a API do IBGE não respondia ao Actions) sem ninguém
 saber: o GitHub só manda e-mail para quem editou o cron por último, e só com as notificações de Actions ligadas. Uma
@@ -22,6 +22,8 @@ O workflow vigia, separado, chama scripts/watch.py uma vez por dia, para o que d
 - "Rotas de referência fora da faixa": as medidas que a geração publicada levou na release contra
   rotas_referencia.json (reference_routes.py). Nada parou, e o conserto é de gente (aceitar o valor novo ou corrigir o
   mapa), então ela não comenta toda semana: o texto acompanha a lista, e só uma rota nova nela vira comentário.
+- "Release diferente do catálogo": um arquivo que o catálogo publicado descreve sumiu da release, ou mudou. A publicação
+  confere cada um antes de a release ir ao ar; depois, só quem tentasse baixar aquele estado saberia.
 
 Só a stdlib e módulos do gerador que também só usam ela no topo: os dois rodam no python3 da máquina, sem instalar as
 dependências.
@@ -35,7 +37,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional, Sequence, Tuple
 
-from . import config, net, reference_routes, schedule
+from . import config, net, publishing, reference_routes, schedule
 
 # A geração é semanal, no domingo: a próxima já devia ter saído 7 dias depois, e mais 2 dias de folga para um
 # agendamento atrasado (7 a 10 horas em 2026-11) e para uma falha que o disparo seguinte conserta. Conferido todo dia, o
@@ -45,6 +47,8 @@ STALE_DAYS = 9
 # "In a public repository, scheduled workflows are automatically disabled when no repository activity has occurred in
 # 60 days" (docs.github.com, Events that trigger workflows, `schedule`; lido em 2026-12-24): o vigia também.
 IDLE_DAYS = 60
+
+LISTED_FILES = 5  # quantos arquivos da release citar pelo nome num aviso
 
 # De quem são as issues fixas: o robô do Actions, que o gh escreve de um jeito na lista e de outro na busca, ou o dono do
 # repositório, que roda os scripts à mão. Login de pessoa não tem barra nem colchete: ninguém se passa pelo robô.
@@ -137,6 +141,23 @@ ROUTES = Notice(
     listing=True)
 
 
+BROKEN = Notice(
+    "Release diferente do catálogo",
+    "Em {when}, {detail}.\n\n"
+    "O `catalogo.json` publicado aponta para esses arquivos: quem baixa um deles recebe um erro, ou um arquivo que não passa "
+    "na conferência do sha256. A geração não troca nem apaga um arquivo desses depois de publicado, e a limpeza das "
+    "gerações antigas nunca leva a do catálogo: o que mudou, mudou por fora.\n\n"
+    f"O conserto é publicar outra geração: no [gerar]({config.REPOSITORY_URL}/actions/workflows/gerar.yml), o botão "
+    "\"Run workflow\", com \"publish\" marcado. No mesmo dia da geração publicada ele pode recusar, por ser o mesmo "
+    "`build_id`: aí, no dia seguinte. A de domingo também conserta.\n\n"
+    "Execução que conferiu: {run_url}\n\n"
+    "A conferência é diária: enquanto seguir assim, comenta aqui uma vez por semana, e fecha esta issue sozinha quando a "
+    "release e o catálogo baterem.",
+    "Segue assim em {when}: {detail} ({run_url})",
+    "Voltou a bater em {when}: {detail} ({run_url})",
+    quiet=STALE.quiet)
+
+
 def outcome(interval: str, generate: str) -> str:
     """'falhou', 'ok' ou 'nada', a partir dos resultados dos jobs (success, failure, cancelled, skipped). O job do aviso só
     roda em execução agendada (o `if` do workflow), e ali 'cancelled' conta como falha: é como termina o job que passa do
@@ -187,6 +208,26 @@ def routes_outcome(catalog: Path, fetch: reference_routes.Fetch = net.fetch_text
         return "ok", f"as {len(measured)} rotas de referência da geração publicada estão na faixa"
     return "falhou", ("\n".join(f"- {line}" for line in lines)
                       + f"\n\nPara aceitar: `python scripts/routes.py accept --only {' '.join(verdict.pairs)}`")
+
+
+def release_outcome(gh: Gh, catalog: Path) -> Tuple[str, str]:
+    """('falhou', 'ok' ou 'nada', detalhe): a release da geração publicada está no ar com todos os arquivos que o catálogo
+    descreve? Pelo tamanho e pelo sha256 que o GitHub informa, sem baixar nada. Sem um catálogo que dê para ler (assunto
+    de `stale_outcome`), ou sem o GitHub responder, 'nada'."""
+    try:
+        cat = json.loads(catalog.read_text(encoding="utf-8"))
+        tag, described = cat["build_id"], len(publishing.described_files(cat))
+        state, assets = publishing.release_state(gh, tag)
+    except (OSError, ValueError, KeyError, TypeError, publishing.GhError) as e:
+        return "nada", f"não deu para conferir os arquivos da release publicada ({e.__class__.__name__}: {e})"
+    if state != "publicada":
+        return "falhou", f"a release {tag}, a do catálogo publicado, não está no ar"
+    wrong = publishing.mismatches(cat, assets)
+    if wrong:
+        more = f" e mais {len(wrong) - LISTED_FILES}" if len(wrong) > LISTED_FILES else ""
+        return "falhou", (f"a release {tag}, a do catálogo publicado, não tem, ou tem com outro conteúdo: "
+                          f"{', '.join(wrong[:LISTED_FILES])}{more}")
+    return "ok", f"a release {tag} tem os {described} arquivos que o catálogo descreve"
 
 
 def open_issue(gh: Gh, title: str) -> Optional[Dict[str, Any]]:

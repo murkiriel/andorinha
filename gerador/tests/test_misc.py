@@ -1,5 +1,8 @@
 """Itens pequenos: espaço em disco, etapas do generate.py, limpeza da saída anterior, registro da geração."""
+import contextlib
+import io
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -41,6 +44,33 @@ class StagesTest(unittest.TestCase):
     def test_other_stages_validate(self):
         for stage in ("osm", "tiles", "packages", "validate"):
             self.assertTrue(self.script.should_validate(stage), stage)
+
+    def run_main(self, notes, error=None, **environment):
+        """O `main` sem gerar nada: `_generate` só deixa as notas e, se for o caso, falha. Devolve o que saiu no log."""
+        def generate(from_stage, recorder):
+            recorder.notes.extend(notes)
+            if error:
+                raise error
+            return "geração de teste"
+
+        environment = {"GITHUB_ACTIONS": "", **environment}
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(config, "DATA", Path(tmp)), \
+                mock.patch.object(config, "DIST", Path(tmp) / "dist"), mock.patch.object(sys, "argv", ["generate.py"]), \
+                mock.patch.object(self.script, "_generate", generate), mock.patch.dict(os.environ, environment), \
+                contextlib.redirect_stdout(io.StringIO()) as log:
+            with self.assertRaises(type(error)) if error else contextlib.nullcontext():
+                self.script.main()
+        return log.getvalue()
+
+    def test_the_notes_show_on_the_page_of_the_run(self):
+        """Uma geração que passou com ressalva (as tabelas de pesos que não serviram, um extrato velho) sai verde, e a nota
+        só existia no meio do log e no geracao.json."""
+        for error in (None, SystemExit(1)):
+            log = self.run_main(["os pesos partem da semente (100%)\nlinha 2"], error, GITHUB_ACTIONS="true")
+            self.assertIn("::warning::os pesos partem da semente (100%25)%0Alinha 2\n", log)
+
+    def test_outside_actions_the_notes_are_not_repeated(self):
+        self.assertNotIn("::warning::", self.run_main(["os pesos partem da semente"]))
 
     def test_mesh_comes_before_the_long_stages(self):
         """Uma malha que não serve tem de parar a geração em segundos, não depois do extrato e dos tiles (~25 min no
@@ -191,8 +221,6 @@ class MunicipalitiesInTheGenerationTest(unittest.TestCase):
         self.assertEqual(["mesh", "municipalities"], calls)
 
     def test_weights_of_an_earlier_generation_do_not_stop_the_generation(self):
-        import contextlib
-        import io
         from tests.test_catalog import MD5, OSM, WEIGHTS_BUILD_ID, municipality_files, package
         from andorinha import municipalities
         packages = {"base": package("base", [-33.75, -73.99, 5.27, -34.79], [-36.0, -76.0, 8.0, -32.0]),

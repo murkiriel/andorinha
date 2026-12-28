@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -125,6 +126,9 @@ def main() -> None:
         raise
     finally:
         recorder.save(config.DIST / "geracao.json", result)
+        if os.environ.get("GITHUB_ACTIONS"):  # as notas na página da execução: no meio do log, ninguém as vê
+            for note in recorder.notes:
+                print("::warning::" + note.replace("%", "%25").replace("\n", "%0A"))
     minutes = sum(e["minutes"] for e in recorder.stages)
     print(f"\n[gerar] {summary}, em {minutes:.1f} min; pico de disco em data/: {recorder.peak / 1e9:.1f} GB "
           f"(detalhes em data/dist/geracao.json)")

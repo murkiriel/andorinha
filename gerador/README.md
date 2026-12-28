@@ -91,8 +91,9 @@ de 6,0 GB de RAM usada (sem contar o cache de arquivos) e 1,2 GB de swap, na eta
 [Vários pacotes ao mesmo tempo](#vários-pacotes-ao-mesmo-tempo).
 
 Cada geração grava `data/dist/geracao.json`: minutos de cada etapa, pico de disco usado em `data/` (amostrado a
-cada 20 s, para pegar os intermediários do Valhalla) e o resultado. `--from catalog` só remonta o catálogo, sem
-validar (avisa no log).
+cada 20 s, para pegar os intermediários do Valhalla), o resultado e as `notes`, as ressalvas de uma geração que passou
+(um extrato velho, tabelas de pesos que não serviram, uma rota fora da faixa). No Actions, as notas aparecem também como
+avisos na página da execução. `--from catalog` só remonta o catálogo, sem validar (avisa no log).
 
 Geração completa medida em 2026-09-30 (`geracao.json`, máquina de 16 threads e 32 GB, sem download novo do
 extrato): **20,8 min** — tiles do Brasil 15,5 min, pacotes 3,9 min, validação das 30 rotas 1,4 min. Com o extrato

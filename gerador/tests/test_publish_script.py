@@ -53,8 +53,16 @@ class FakeGh:
         return 1, "", f"comando inesperado: {args}"
 
 
+def without_delay(case: unittest.TestCase) -> None:
+    """As novas tentativas sem a espera entre elas."""
+    patcher = mock.patch.object(publishing, "RETRY_DELAY", 0)
+    patcher.start()
+    case.addCleanup(patcher.stop)
+
+
 class PublishScriptTest(unittest.TestCase):
     def setUp(self):
+        without_delay(self)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         base = Path(tmp.name)
@@ -158,17 +166,41 @@ class PublishScriptTest(unittest.TestCase):
         self.assertEqual(TAG, json.loads(self.remote_file("catalogo.json"))["build_id"])
         self.assertEqual("x==2\n", self.remote_file("requirements.txt"))
 
-    def test_without_the_network_to_check_the_catalog_the_publication_goes_on_with_a_warning(self):
-        """A conferência é um cuidado a mais: um fetch que falha não joga fora uma geração pronta."""
-        def fake_git(*args):
-            if args[0] == "rev-parse":
-                return 0, "main\n", ""
-            return (1, "", "could not resolve host") if args[0] == "fetch" else (0, "", "")
+    def test_nothing_goes_up_if_the_catalog_could_not_be_sent(self):
+        """O push é o último passo e o único que usa a credencial de escrita: sem ela, cada disparo poria no ar mais uma
+        release sem catálogo. Ler o repositório, que é público, segue funcionando."""
+        for key in ("remote.origin.pushurl", "remote.origin.url"):  # sem a credencial de escrita; sem rede nenhuma
+            git(self.job, "config", key, str(self.remote) + "-que-nao-existe")
+            release = mock.Mock()
+            with self.assertRaises(SystemExit) as stop:
+                self.run_script(FakeGh(), release=release)
+            release.assert_not_called()
+            self.assertIn("não teria como ser enviado", str(stop.exception), key)
 
-        said = []
-        self.assertIsNone(publishing.moved_catalog(fake_git, log=said.append))
-        self.assertIn("could not resolve host", said[-1])
-        self.assertTrue(said[-1].startswith("::warning::"))
+    def test_the_rehearsal_sends_nothing(self):
+        def stop_at_the_release(*args):
+            raise publishing.GhError("caiu na release")
+
+        git(self.job, "commit", "-q", "--allow-empty", "-m", "commit que ainda nao subiu")
+        before = git(self.remote, "rev-parse", "main")
+        with self.assertRaises(SystemExit):
+            self.run_script(FakeGh(), release=stop_at_the_release)
+        self.assertEqual(before, git(self.remote, "rev-parse", "main"))
+
+    def test_a_table_edited_by_hand_during_the_generation_gives_no_conflict(self):
+        """O README do commit é o da ponta do branch, não o do checkout."""
+        subprocess.run(["git", "clone", "-q", str(self.remote), str(self.other)], check=True, capture_output=True)
+        (self.other / "README.md").write_text("mexido a mao\n", encoding="utf-8")
+        git(self.other, "commit", "-q", "-am", "README")
+        git(self.other, "push", "-q")
+        self.run_script(FakeGh(), release=lambda *a: None, update_readme=lambda text, table: text + table + "\n")
+        self.assertEqual(f"mexido a mao\n{TAG}\n", self.remote_file("README.md"))
+
+    def test_a_failure_after_the_release_says_that_it_is_on_the_air(self):
+        with mock.patch.object(publishing, "push_with_retry", side_effect=[None, publishing.GitError("caiu")]):
+            with self.assertRaises(SystemExit) as stop:
+                self.run_script(FakeGh(), release=lambda *a: None)
+        self.assertRegex(str(stop.exception), f"caiu(?s:.*){TAG} já está no ar")
 
     def test_a_published_release_the_root_does_not_point_to_goes_on_with_its_own_catalog(self):
         # a publicação anterior caiu antes do push; os pacotes gerados de novo não saíram iguais
@@ -198,18 +230,37 @@ class PublishScriptTest(unittest.TestCase):
         git(self.job, "push", "-q")
         self.assert_refused(FakeGh({"andorinha-base.tar.zst": self.package}), "já está publicada")
 
-    def test_a_refused_push_is_tried_again(self):
-        answers = iter([(1, "", "rejected"), (0, "", "")])
+    def push(self, **answers):
+        """push_with_retry com um git falso: `answers` traz as respostas de cada comando, em ordem; sem elas, deu certo.
+        Devolve os comandos dados."""
         calls = []
 
         def fake_git(*args):
             calls.append(args[0])
             if args[0] == "rev-parse":
                 return 0, "main\n", ""
-            return next(answers) if args[0] == "push" else (0, "", "")
+            waiting = answers.get(args[0])
+            return waiting.pop(0) if waiting else (0, "", "")
 
-        publishing.push_with_retry(fake_git, log=lambda text: None)
-        self.assertEqual(["rev-parse", "pull", "push", "pull", "push"], calls)
+        try:
+            publishing.push_with_retry(fake_git, log=lambda text: None)
+        except publishing.GitError as e:
+            calls.append(str(e))
+        return calls
+
+    def test_a_refused_push_is_tried_again(self):
+        self.assertEqual(["rev-parse", "pull", "push", "pull", "push"], self.push(push=[(1, "", "rejected")]))
+
+    def test_a_network_failure_in_the_pull_is_tried_again(self):
+        """A release já está no ar: uma queda de rede de segundos deixaria o catálogo para trás."""
+        self.assertEqual(["rev-parse", "pull", "rebase", "pull", "push"], self.push(
+            pull=[(1, "", "could not resolve host")], rebase=[(128, "", "no rebase in progress")]))
+
+    def test_a_conflict_is_not_tried_again(self):
+        """O `rebase --abort` dá certo: havia um rebase no meio. Repetir daria o mesmo conflito."""
+        calls = self.push(pull=[(1, "", "CONFLICT (content)")])
+        self.assertEqual(["rev-parse", "pull", "rebase"], calls[:-1])
+        self.assertIn("CONFLICT", calls[-1])
 
 
 if __name__ == "__main__":

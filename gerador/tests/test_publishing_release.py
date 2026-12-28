@@ -5,19 +5,20 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from andorinha import publishing  # noqa: E402
 
 
 class FakeGh:
-    """Imita as respostas do `gh release ...` usadas pela publicação. `fail_upload_of`: nomes de arquivo cujo
-    próximo upload falha (uma vez cada), como uma conexão que cai no meio."""
+    """Imita as respostas do `gh release ...` usadas pela publicação. `fail_upload_of`: {nome de arquivo: quantos uploads
+    seguidos falham}, como uma conexão que cai no meio."""
 
     def __init__(self):
         self.releases = {}  # tag -> {"draft": bool, "assets": {nome: tamanho}}
         self.commands = []
-        self.fail_upload_of = set()
+        self.fail_upload_of = {}
         self.fixed_error = None  # (código, stderr) devolvido para qualquer comando
 
     def __call__(self, args):
@@ -38,8 +39,8 @@ class FakeGh:
             return 0, "", ""
         if action == "upload":
             path = Path(args[3])
-            if path.name in self.fail_upload_of:
-                self.fail_upload_of.discard(path.name)
+            if self.fail_upload_of.get(path.name):
+                self.fail_upload_of[path.name] -= 1
                 return 1, "", f"upload of {path.name} failed: connection reset"
             if path.name in rel["assets"] and "--clobber" not in args:
                 return 1, "", f"asset {path.name} already exists"
@@ -57,6 +58,9 @@ class FakeGh:
 
 class ReleaseTest(unittest.TestCase):
     def setUp(self):
+        patcher = mock.patch.object(publishing, "RETRY_DELAY", 0)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self._tmp = tempfile.TemporaryDirectory()
         folder = Path(self._tmp.name)
         self.files = []
@@ -81,8 +85,46 @@ class ReleaseTest(unittest.TestCase):
         self.assertIn("--draft", self.gh.commands[1])
         self.assertEqual("edit", actions[-1])  # publicar é a última coisa
 
+    def test_an_upload_that_fails_is_tried_again(self):
+        """São 63 arquivos: uma queda de rede num deles jogava fora a geração inteira."""
+        self.gh.fail_upload_of["andorinha-DF.tar.gz"] = publishing.ATTEMPTS - 1
+        self.publish()
+        self.assertFalse(self.gh.releases["2026-09-30-cb859dc3"]["draft"])
+        self.assertEqual(publishing.ATTEMPTS, self.gh.uploads().count("andorinha-DF.tar.gz"))
+
+    def attempts_at(self, said):
+        """Quantas vezes se repete um comando que responde sempre com o erro `said`."""
+        self.gh.fixed_error = (1, said)
+        self.gh.commands.clear()
+        with self.assertRaises(publishing.GhError):
+            publishing._run(self.gh, ["release", "view"], publishing.ATTEMPTS)
+        return len(self.gh.commands)
+
+    def test_only_an_error_that_may_go_away_is_repeated(self):
+        for said in ("HTTP 401: Bad credentials", "HTTP 422: Validation Failed", "HTTP 404: Not Found", "release not found"):
+            self.assertEqual(1, self.attempts_at(said), said)
+        for said in ("HTTP 502: Bad Gateway", "HTTP 403: You have exceeded a secondary rate limit", "connection reset"):
+            self.assertEqual(publishing.ATTEMPTS, self.attempts_at(said), said)
+
+    def test_creating_the_release_is_never_repeated(self):
+        """Uma resposta que se perdeu deixaria duas releases com o mesmo nome."""
+        def gh(args):
+            answer = self.gh(args)
+            return (1, "", "connection reset") if args[1] == "create" else answer
+
+        with self.assertRaises(publishing.GhError):
+            publishing.publish_release(gh, "2026-09-30-cb859dc3", self.files, "Andorinha", "notas")
+        self.assertEqual(1, [c[1] for c in self.gh.commands].count("create"))
+        self.publish()  # o rascunho que ficou é retomado
+        self.assertFalse(self.gh.releases["2026-09-30-cb859dc3"]["draft"])
+
+    def test_a_command_that_hangs_ends_in_an_error(self):
+        code, _, error = publishing._command([sys.executable, "-c", "import time; time.sleep(60)"], limit=0.2)
+        self.assertNotEqual(0, code)
+        self.assertIn("sem terminar", error)
+
     def test_interrupted_upload_is_resumed(self):
-        self.gh.fail_upload_of.add("andorinha-DF.tar.gz")
+        self.gh.fail_upload_of["andorinha-DF.tar.gz"] = publishing.ATTEMPTS
         with self.assertRaises(publishing.GhError):
             self.publish()
         rel = self.gh.releases["2026-09-30-cb859dc3"]

@@ -29,11 +29,12 @@ Não publica se:
   ainda não aponta para ela e ela confere com o catálogo dela: a publicação anterior caiu antes do push, e segue esse
   catálogo para o commit,
 - com --commit, o git do repositório não está com o e-mail anônimo do GitHub,
-- com --push, o checkout está sem branch ou o catalogo.json do branch no GitHub já não é o dele (outra execução publicou
-  depois do checkout): o commit do catálogo daria conflito, com a release já no ar,
+- com --push, o catálogo não teria como ser enviado (ensaiado antes de a release subir, com `git push --dry-run`) ou o
+  catalogo.json do branch mudou durante a geração (outra execução publicou),
 - o README da raiz está sem os marcadores da tabela "Baixar por estado", que vai no mesmo commit.
 
-Antes do push, o git faz `pull --rebase` do mesmo branch, e um push recusado é tentado mais uma vez.
+O que uma queda de rede interrompe é tentado de novo, por uns 2,5 minutos. Antes do push, o git faz `pull --rebase` do
+mesmo branch.
 
 Depois do push do catálogo novo, as releases antigas são apagadas: ficam a do catálogo e as anteriores mais recentes,
 config.KEEP_GENERATIONS no total (publishing.releases_to_delete). Só depois do push, porque até ali o catálogo
@@ -122,13 +123,10 @@ def main() -> None:
         print("Nada publicado (use --release).")
         return
     if args.push:
-        try:
-            moved = publishing.moved_catalog(publishing.git_real)
-        except publishing.GitError as e:
-            moved = str(e)
-        if moved:
-            sys.exit(f"Não publicado: {moved}.")
-    readme = config.REPO / "README.md"
+        problem = publishing.rehearse_push(publishing.git_real, root_catalog)
+        if problem:
+            sys.exit(f"Não publicado: {problem}.")
+    readme = config.REPO / "README.md"  # lido depois do ensaio: é o da ponta do branch
     try:
         publishing.update_readme(readme.read_text(encoding="utf-8"), publishing.downloads_table(cat))
     except ValueError as e:
@@ -171,7 +169,8 @@ def main() -> None:
             try:
                 publishing.push_with_retry(publishing.git_real)
             except publishing.GitError as e:
-                sys.exit(str(e))
+                sys.exit(f"{e}\nA release {tag} já está no ar, e o catálogo publicado ainda é o anterior: rode de novo (do "
+                         "mesmo extrato, a release é aproveitada).")
     if args.push:  # só agora o catálogo publicado aponta para a geração nova
         deleted, warning = publishing.prune_after_publish(publishing.gh_real, tag, config.KEEP_GENERATIONS)
         if deleted:

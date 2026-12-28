@@ -340,7 +340,7 @@ def upload_next(gh: publishing.Gh, tag: str, folder: Path) -> List[str]:
         if state != "publicada":
             raise UploadError(f"a release {tag} não está publicada ({state}); nada foi subido")
         for path in paths:
-            publishing._run(gh, ["release", "upload", tag, str(path), "--clobber"])
+            publishing._run(gh, ["release", "upload", tag, str(path), "--clobber"], publishing.ATTEMPTS)
         _, assets = publishing.release_state(gh, tag)
     except publishing.GhError as e:
         raise UploadError(str(e)) from e

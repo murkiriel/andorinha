@@ -7,7 +7,8 @@ A linha de comando fica em scripts/publish.py; aqui só a lógica, testável sem
 A release é criada como RASCUNHO, sem arquivos; cada arquivo (os pacotes, os arquivos de apoio dos municípios, as
 tabelas de pesos, as medidas das rotas de referência, o LICENCA-DADOS.txt e o catalogo.json da geração) que ainda não
 está lá (ou está com outro tamanho ou sha256) sobe; só com todos presentes e conferidos ela é publicada. Uma queda no
-meio deixa um rascunho que ninguém vê, e rodar de novo retoma do que falta. Release já publicada com o mesmo tag não é
+meio deixa um rascunho que ninguém vê, e rodar de novo retoma do que falta; antes disso, cada passo que se pode repetir
+sem mudar o resultado (ler, subir, publicar, enviar o commit) é tentado algumas vezes. Release já publicada com o mesmo tag não é
 mexida: se o catálogo da raiz ainda não aponta para ela (a publicação caiu antes do push), o que vai para a raiz é o
 catalogo.json dela (published_catalog).
 
@@ -19,6 +20,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+import time
 import unicodedata
 import urllib.parse
 from pathlib import Path
@@ -37,6 +39,16 @@ ANONYMOUS_SUFFIX = "@users.noreply.github.com"
 # geração anterior só ficaria no histórico do git.
 CATALOG_FILE = "catalogo.json"
 
+# Quantas vezes tentar o que se pode repetir, e a espera em segundos, vezes o número da tentativa: ao todo, 2,5 min, tempo
+# de uma queda curta passar. O `gh` repete sozinho um envio que falha, mas só por 0,6 s.
+ATTEMPTS = 5
+RETRY_DELAY = 15
+# O que não passa tentando de novo: os 4xx, menos o tempo esgotado (408) e o excesso de pedidos (429, ou 403 com esse texto).
+PERMANENT_ERROR = re.compile(r"not found|HTTP 4(?!08|29)\d\d(?!.*rate limit)", re.IGNORECASE | re.DOTALL)
+# O limite de um comando: uma conexão que não cai nem anda seguraria a publicação até o fim do job. Para o maior pacote
+# (SP, 199 MB) são 0,1 MB/s.
+COMMAND_LIMIT = 30 * 60.0
+
 
 class GhError(RuntimeError):
     """Um comando do gh falhou; a mensagem traz o comando e o que o gh disse."""
@@ -50,16 +62,23 @@ class ReleaseAlreadyPublished(RuntimeError):
     """Já existe uma release publicada (não rascunho) com este tag."""
 
 
+def _command(command: Sequence[str], limit: float = COMMAND_LIMIT) -> Tuple[int, str, str]:
+    """(código, stdout, stderr) de um programa. Passar de `limit` segundos é uma falha como as outras."""
+    try:
+        r = subprocess.run(command, capture_output=True, text=True, timeout=limit)
+    except subprocess.TimeoutExpired:
+        return 124, "", f"passou de {limit / 60:.0f} minutos sem terminar"
+    return r.returncode, r.stdout, r.stderr
+
+
 def gh_real(args: Sequence[str]) -> Tuple[int, str, str]:
     """O `gh` de verdade, no repositório do projeto."""
-    r = subprocess.run(["gh", *args, "--repo", config.GITHUB_REPO], capture_output=True, text=True)
-    return r.returncode, r.stdout, r.stderr
+    return _command(["gh", *args, "--repo", config.GITHUB_REPO])
 
 
 def git_real(*args: str) -> Tuple[int, str, str]:
     """O `git` de verdade, no repositório do projeto."""
-    r = subprocess.run(["git", "-C", str(config.REPO), *args], capture_output=True, text=True)
-    return r.returncode, r.stdout, r.stderr
+    return _command(["git", "-C", str(config.REPO), *args])
 
 
 def _branch(git: Git) -> str:
@@ -70,69 +89,84 @@ def _branch(git: Git) -> str:
     return branch
 
 
-def moved_catalog(git: Git, log: Callable[[str], None] = print) -> Optional[str]:
-    """Por que não publicar agora, ou None: o catalogo.json do branch no GitHub já não é o deste checkout, porque outra
-    execução publicou depois dele. O `pull --rebase` do push daria conflito com o catálogo dela, e a release, que sobe
-    antes, ficaria no ar sem nenhum catálogo que aponte para ela. Sem rede para conferir, avisa e segue: é um cuidado a
-    mais, e o push confere de novo. Levanta GitError se o checkout está sem branch."""
-    branch = _branch(git)
-    code, output, error = git("fetch", "origin", branch)
-    if code != 0:
-        log(f"::warning::não deu para conferir se outra geração foi publicada depois do checkout "
-            f"({error.strip() or output.strip()})")
-        return None
-    here, there = (git("show", f"{ref}:{CATALOG_FILE}")[1] for ref in ("HEAD", "FETCH_HEAD"))
-    if here == there:
-        return None
-    try:
-        build_id = json.loads(there)["build_id"]
-    except (ValueError, KeyError, TypeError):
-        build_id = "(ilegível)"
-    return (f"o {CATALOG_FILE} do branch {branch} no GitHub mudou depois deste checkout (agora é o da geração {build_id}): "
-            "atualize o checkout e gere de novo")
-
-
-def push_with_retry(git: Git, log: Callable[[str], None] = print, attempts: int = 2) -> None:
+def push_with_retry(git: Git, log: Callable[[str], None] = print, rehearsal: bool = False) -> None:
     """Envia o commit do catálogo. O checkout é da ponta do branch no começo do job, e a geração leva de 20 a 40 minutos:
     um commit que entrou nesse meio tempo (o do Dependabot, por exemplo) faria o push ser recusado, com a release já no
-    ar e o catálogo não. Por isso, antes de cada push, `git pull --rebase` do mesmo branch e, se mesmo assim o push for
-    recusado, mais uma tentativa."""
+    ar e o catálogo não. Por isso, antes de cada push, `git pull --rebase` do mesmo branch. Um push recusado, ou uma
+    queda de rede em qualquer dos dois, é tentado de novo; um conflito, não. Levanta GitError.
+
+    No ensaio (`rehearsal`), o push é o `--dry-run`: fala com o GitHub, com a credencial de escrita, e não envia nada."""
     def run(*args: str) -> Tuple[bool, str]:
         code, output, error = git(*args)
         return code == 0, (error.strip() or output.strip())
 
     branch = _branch(git)
-    for attempt in range(1, attempts + 1):
-        log(f"git pull --rebase origin {branch}")
-        ok, said = run("pull", "--rebase", "origin", branch)
-        if not ok:
-            run("rebase", "--abort")  # não deixa o checkout no meio de um rebase
-            raise GitError(f"git pull --rebase origin {branch} falhou: {said}")
-        ok, said = run("push")
+    pull, push = ["pull", "--rebase", "origin", branch], ["push", *(["--dry-run"] if rehearsal else [])]
+    for attempt in range(1, ATTEMPTS + 1):
+        log(f"git {' '.join(pull)}")
+        failed, conflict = pull, False
+        ok, said = run(*pull)
+        if ok:
+            failed = push
+            ok, said = run(*push)
+        else:  # não deixa o checkout no meio de um rebase; e só há um para desfazer quando foi conflito
+            conflict, _ = run("rebase", "--abort")
         if ok:
             return
-        if attempt == attempts:
-            raise GitError(f"git push falhou ({attempt} tentativas): {said}")
-        log(f"::warning::git push recusado ({said}); sincroniza de novo e tenta mais uma vez")
+        problem = f"git {' '.join(failed)} falhou ({said})"
+        if conflict or attempt == ATTEMPTS:
+            raise GitError(f"{problem}, na tentativa {attempt}")
+        log(f"::warning::{problem}; sincroniza e tenta de novo")
+        time.sleep(RETRY_DELAY * attempt)
 
 
-def _run(gh: Gh, args: Sequence[str]) -> str:
-    code, output, error = gh(list(args))
-    if code != 0:
-        raise GhError(f"gh {' '.join(args)} falhou (código {code}): {error.strip() or output.strip()}")
-    return output
+def rehearse_push(git: Git, root_catalog: Path, log: Callable[[str], None] = print) -> Optional[str]:
+    """Por que não publicar agora, ou None. O push do catálogo é o último passo, com a release já no ar, e o que o impede
+    tem de aparecer antes de subir o primeiro arquivo: traz para o checkout o que entrou no branch durante a geração e
+    ensaia o push. O outro motivo é o catalogo.json do branch ter mudado nesse meio tempo: outra execução publicou, e esta
+    geração foi comparada com o catálogo velho."""
+    def read() -> Optional[str]:
+        return root_catalog.read_text(encoding="utf-8") if root_catalog.exists() else None
+
+    before = read()
+    try:
+        push_with_retry(git, log, rehearsal=True)
+    except GitError as e:
+        return f"o catálogo não teria como ser enviado: {e}"
+    now = read()
+    if now == before:
+        return None
+    try:
+        build_id = json.loads(now or "")["build_id"]
+    except (ValueError, KeyError, TypeError):
+        build_id = "(ilegível)"
+    return f"o {CATALOG_FILE} do branch mudou durante a geração (agora é o da {build_id}): gere de novo"
+
+
+def _run(gh: Gh, args: Sequence[str], attempts: int = 1) -> str:
+    """A saída de um comando do gh, ou GhError. `attempts` é para o que se pode repetir sem mudar o resultado. Criar a
+    release não é: a resposta que se perdeu deixaria duas."""
+    for attempt in range(1, attempts + 1):
+        code, output, error = gh(list(args))
+        if code == 0:
+            return output
+        said = error.strip() or output.strip()
+        if attempt == attempts or PERMANENT_ERROR.search(said):
+            break
+        print(f"[release] gh {' '.join(args[:2])} falhou ({said}); tentando de novo")
+        time.sleep(RETRY_DELAY * attempt)
+    raise GhError(f"gh {' '.join(args)} falhou (código {code}): {said}")
 
 
 def release_state(gh: Gh, tag: str) -> Tuple[str, Dict[str, Tuple[int, Optional[str]]]]:
     """('inexistente' | 'rascunho' | 'publicada', {arquivo: (tamanho, sha256 ou None)}). Só 'release not found' conta como inexistente:
     sem rede ou sem login é erro, para nunca tentar criar uma release por engano."""
-    args = ["release", "view", tag, "--json", "isDraft,assets"]
-    code, output, error = gh(args)
-    if code != 0:
-        if "release not found" in error.lower():
+    try:
+        data = json.loads(_run(gh, ["release", "view", tag, "--json", "isDraft,assets"], ATTEMPTS))
+    except GhError as e:
+        if "release not found" in str(e).lower():
             return "inexistente", {}
-        raise GhError(f"gh {' '.join(args)} falhou (código {code}): {error.strip() or output.strip()}")
-    data = json.loads(output)
+        raise
     assets = {}
     for asset in data.get("assets", []):
         digest = str(asset.get("digest") or "")
@@ -161,14 +195,14 @@ def publish_release(gh: Gh, tag: str, files: List[Path], title: str, notes: str)
         # build_id (mesmo extrato) dá pacotes idênticos, mas outro built_at, com o mesmo tamanho.
         if uploaded(assets, file) and file.name != CATALOG_FILE:
             continue
-        extra = ["--clobber"] if file.name in assets else []
         print(f"[release] subindo {file.name} ({size / 1e6:.1f} MB)...")
-        _run(gh, ["release", "upload", tag, str(file), *extra])
+        # --clobber: um envio que caiu pode ter deixado o arquivo pela metade na release, e o novo o substitui
+        _run(gh, ["release", "upload", tag, str(file), "--clobber"], ATTEMPTS)
     _, assets = release_state(gh, tag)
     missing = [a.name for a in files if not uploaded(assets, a)]
     if missing:
         raise GhError(f"a release {tag} continua sem {', '.join(missing)} (ou com outro tamanho ou sha256); rode de novo")
-    _run(gh, ["release", "edit", tag, "--draft=false"])
+    _run(gh, ["release", "edit", tag, "--draft=false"], ATTEMPTS)
 
 
 def published_catalog(gh: Gh, tag: str, valhalla_version: str) -> str:
@@ -179,7 +213,7 @@ def published_catalog(gh: Gh, tag: str, valhalla_version: str) -> str:
     _, assets = release_state(gh, tag)
     if CATALOG_FILE not in assets:
         raise ReleaseAlreadyPublished(f"a release {tag} não traz o {CATALOG_FILE}")
-    text = _run(gh, ["release", "download", tag, "--pattern", CATALOG_FILE, "--output", "-"])
+    text = _run(gh, ["release", "download", tag, "--pattern", CATALOG_FILE, "--output", "-"], ATTEMPTS)
     cat = json.loads(text)
     if cat["build_id"] != tag or cat["valhalla_version"] != valhalla_version:
         raise ReleaseAlreadyPublished(f"o catálogo da release {tag} é da geração {cat['build_id']}, com o Valhalla "
@@ -229,7 +263,7 @@ def prune_releases(gh: Gh, current_tag: str, keep: int, dry_run: bool = False) -
     que o catálogo e as releases não batem."""
     if keep <= 0:
         return []
-    releases = json.loads(_run(gh, ["release", "list", "--limit", "1000", "--json", "tagName,isDraft,publishedAt"]))
+    releases = json.loads(_run(gh, ["release", "list", "--limit", "1000", "--json", "tagName,isDraft,publishedAt"], ATTEMPTS))
     current = next((r for r in releases if r["tagName"] == current_tag), None)
     if current is None or current.get("isDraft"):
         raise PruneRefused(f"a release {current_tag} do catálogo não está publicada; nenhuma release foi apagada")

@@ -14,7 +14,7 @@ from unittest import mock
 
 GENERATOR_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(GENERATOR_DIR))
-from andorinha import config, municipalities, net, weights_tables  # noqa: E402
+from andorinha import config, municipalities, net, publishing, weights_tables  # noqa: E402
 from andorinha.municipalities import Weight  # noqa: E402
 from andorinha.weights_study import Outcome  # noqa: E402
 
@@ -524,11 +524,11 @@ class NextTablesTest(PreviousHelpers):
 
 
 class FakeGh:
-    """Um `gh` falso com uma release: devolve o estado e guarda os `upload`."""
+    """Um `gh` falso com uma release: devolve o estado e guarda os `upload`. O de `fail_on` falha `times` vezes."""
 
-    def __init__(self, state="publicada", assets=None, fail_on=None, drop=()):
+    def __init__(self, state="publicada", assets=None, fail_on=None, drop=(), times=1000):
         self.state, self.assets = state, dict(assets or {"andorinha-base.tar.zst": 10, "catalogo.json": 5})
-        self.fail_on, self.drop, self.calls = fail_on, set(drop), []
+        self.fail_on, self.drop, self.times, self.calls = fail_on, set(drop), times, []
 
     def __call__(self, args):
         self.calls.append(list(args))
@@ -539,7 +539,8 @@ class FakeGh:
                                   "assets": [{"name": n, "size": size} for n, size in self.assets.items()]}), ""
         if args[:2] == ["release", "upload"]:
             path = Path(args[3])
-            if self.fail_on == path.name:
+            if self.fail_on == path.name and self.times:
+                self.times -= 1
                 return 1, "", "HTTP 502"
             if path.name not in self.drop:
                 self.assets[path.name] = path.stat().st_size
@@ -552,6 +553,9 @@ class FakeGh:
 
 class UploadNextTest(Shared):
     def setUp(self):
+        patcher = mock.patch.object(publishing, "RETRY_DELAY", 0)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.tmp = Path(tempfile.mkdtemp(prefix="andorinha-teste-"))
         self.addCleanup(shutil.rmtree, self.tmp, True)
         weights_text, state_text = changed_tables(self.seed_weights, self.seed_states)
@@ -605,6 +609,12 @@ class UploadNextTest(Shared):
         with self.assertRaisesRegex(weights_tables.UploadError, "502"):
             weights_tables.upload_next(gh, RELEASE_ID, self.tmp)
         self.assertNotIn("pesos_proximo.json", gh.uploads())
+
+    def test_an_upload_that_fails_once_does_not_lose_the_study(self):
+        """São quase duas horas de estudo atrás de três arquivos pequenos."""
+        gh = FakeGh(fail_on="pesos_moto_estados.proximo.csv", times=1)
+        self.assertEqual(3, len(weights_tables.upload_next(gh, RELEASE_ID, self.tmp)))
+        self.assertIn("pesos_proximo.json", gh.assets)
 
     def test_an_asset_that_did_not_land_is_an_error(self):
         with self.assertRaisesRegex(weights_tables.UploadError, "pesos_proximo.json"):

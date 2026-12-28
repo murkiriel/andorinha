@@ -486,23 +486,27 @@ O `scripts/publish.py` não publica se:
 - a geração usa um OpenStreetMap mais antigo que o da publicada (`--accept-older` para passar),
 - já existe uma release PUBLICADA com o mesmo `build_id` (salvo a publicação que caiu antes do push, abaixo),
 - com `--commit`, o git do repositório não está com o e-mail anônimo do GitHub (`…@users.noreply.github.com`),
-- com `--push`, o `catalogo.json` do branch no GitHub já não é o do checkout: outra publicação saiu no meio, e o commit
-  desta daria conflito com a release já no ar. No Actions só acontece se alguém publicar de fora durante a geração: ela
-  parte da ponta do branch, não do commit do disparo, e as execuções vão uma de cada vez,
+- com `--push`, o catálogo não teria como ser enviado. O push é o último passo, com a release já no ar, e o único que usa a
+  credencial de escrita: sem ela, cada disparo poria no ar mais uma release sem catálogo. Por isso, antes de subir o
+  primeiro arquivo, o script traz o que entrou no branch durante a geração e ensaia o envio (`git push --dry-run`),
+- com `--push`, o `catalogo.json` do branch mudou durante a geração: outra publicação saiu no meio, e esta foi comparada com
+  o catálogo velho. No Actions só acontece se alguém publicar de fora: a geração parte da ponta do branch, não do commit do
+  disparo, e as execuções vão uma de cada vez,
 - o README da raiz está sem os marcadores da tabela "Baixar por estado", que vai no mesmo commit.
 
 A release sobe como rascunho, sem arquivos; cada arquivo que ainda não está lá (ou está com outro tamanho ou sha256) sobe — os
 pacotes, os arquivos de apoio dos municípios, as medidas das rotas de referência (`rotas_medidas.json`), o
 `LICENCA-DADOS.txt` e o `catalogo.json` da geração, que sobe sempre de novo numa retomada (refeita com o mesmo `build_id`, a
-geração tem outro `built_at` no mesmo tamanho); só com todos presentes, do tamanho e do sha256 certos, ela é publicada. Se a subida cair
-no meio, fica um rascunho que ninguém vê, e rodar o mesmo comando de novo retoma do que falta. Só depois disso o `catalogo.json` e a tabela "Baixar por estado"
+geração tem outro `built_at` no mesmo tamanho); só com todos presentes, do tamanho e do sha256 certos, ela é publicada. Uma queda
+de rede é tentada de novo por uns 2,5 minutos, em cada passo que se pode repetir (criar a release, não), e um comando preso
+vira erro em 30. Se mesmo assim a subida cair no meio, fica um rascunho que ninguém vê, e rodar o mesmo comando de novo retoma do que falta. Só depois disso o `catalogo.json` e a tabela "Baixar por estado"
 do README da raiz (gerada a partir do catálogo, com o link de cada pacote) mudam, no mesmo commit: o catálogo publicado
 nunca aponta para arquivos que ainda não existem. Um erro do `gh` mostra o comando e a mensagem dele; sem rede ou sem
 login não é confundido com "a release não existe". `--commit` sem `--release` e `--push` sem `--commit` dão erro.
 
 **A release no ar e o catálogo velho** (desde 2026-12-26). Antes do push, o git faz `pull --rebase` do mesmo branch, e um
-push recusado é tentado mais uma vez: um commit do Dependabot durante a geração fazia o push falhar com a release já
-publicada. Se mesmo assim o catálogo não for, o disparo seguinte dá o mesmo `build_id` (mesmo extrato): com o catálogo da
+push recusado, ou uma queda de rede, é tentado de novo: um commit do Dependabot durante a geração fazia o push falhar com a
+release já publicada. Se mesmo assim o catálogo não for, o disparo seguinte dá o mesmo `build_id` (mesmo extrato): com o catálogo da
 raiz ainda sem apontar para a release, e ela conferindo com o `catalogo.json` que leva (cada arquivo descrito, do mesmo
 tamanho e sha256), é esse catálogo que vai para o commit. A release publicada não é mexida, e o catálogo novo, que
 descreve pacotes que não subiram, não é usado (dois builds do mesmo extrato não têm os mesmos bytes garantidos).

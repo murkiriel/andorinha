@@ -192,7 +192,8 @@ def write_summary(plan: Plan, result: Result, origin: str, updated: int, state_u
     (plan.out / SUMMARY_FILE).write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def prepare_from_release(tag: str, work: Path, fetch=net.fetch_text, download=net.download) -> Tuple[Path, Path, str]:
+def prepare_from_release(tag: str, work: Path, fetch=weights_tables.read_release, download=net.download,
+                         ) -> Tuple[Path, Path, str]:
     """Baixa da release `tag`, já publicada, pelas URLs públicas (sem artefato do Actions): o `catalogo.json`, a base e
     as UFs, e as duas tabelas normais, de que a geração partiu. Confere o sha256 de cada pacote e de cada tabela contra
     o catálogo e extrai os pacotes numa pasta só (os tiles do Brasil). Devolve (pasta de tiles, pasta das tabelas,
@@ -203,6 +204,9 @@ def prepare_from_release(tag: str, work: Path, fetch=net.fetch_text, download=ne
     cat = json.loads(fetch(url + "catalogo.json"))
     if cat.get("build_id") != tag:
         raise RuntimeError(f"o catalogo.json da release {tag} é da geração {cat.get('build_id')}")
+    if cat.get("valhalla_version") != config.VALHALLA_VERSION:  # cada linha refeita sai com a versão do config
+        raise RuntimeError(f"os tiles da release {tag} são do Valhalla {cat.get('valhalla_version')}; este gerador é da "
+                           f"{config.VALHALLA_VERSION}: use o código daquela geração")
     packages = work / "pacotes"
     tiles = work / "tiles"
     tables = work / "tabelas"

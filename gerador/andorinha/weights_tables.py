@@ -43,6 +43,13 @@ class TableError(RuntimeError):
     """Uma tabela de pesos que não serve; a mensagem diz por quê."""
 
 
+def read_release(url: str) -> str:
+    """Um arquivo de texto da release, insistindo por uns cinco minutos (o padrão de `net.fetch_text` são 15 segundos).
+    Desistir cedo sai caro e quase calado: a geração partiria das tabelas normais, ou da semente, e os lotes refeitos
+    desde então se perderiam, porque a geração seguinte parte desta."""
+    return net.fetch_text(url, attempts=6, delay=20)
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # O formato: o mesmo texto que o gerador lê (andorinha/municipalities.py), escrito de volta byte a byte igual.
 
@@ -116,7 +123,7 @@ def _published_tables(cat: dict) -> Optional[Tuple[str, str, int, int, str]]:
     return weights["sha256"], state["sha256"], int(weights["count"]), int(state["count"]), cat["release_url"]
 
 
-def release_tables(cat: dict, known_codes: Iterable[str], states: Iterable[str], fetch: Fetch = net.fetch_text,
+def release_tables(cat: dict, known_codes: Iterable[str], states: Iterable[str], fetch: Fetch = read_release,
                    ) -> Tuple[TableTexts, Dict[str, Weight], Dict[str, Weight]]:
     """As tabelas da release do catálogo `cat`, baixadas e conferidas: o sha256 e a contagem do catálogo, e o formato
     de `check_tables`. Levanta TableError (ou net.DownloadError, se a rede falhar)."""
@@ -152,7 +159,7 @@ def next_manifest(weights_text: str, state_text: str, weights: Dict[str, Weight]
             "study": study}
 
 
-def next_tables(cat: dict, known_codes: Iterable[str], states: Iterable[str], fetch: Fetch = net.fetch_text,
+def next_tables(cat: dict, known_codes: Iterable[str], states: Iterable[str], fetch: Fetch = read_release,
                 ) -> Tuple[TableTexts, Dict[str, Weight], Dict[str, Weight]]:
     """As tabelas `proximo` da release do catálogo `cat`: baixa o json e as duas tabelas e confere que o json é da
     release do catálogo (`build_id`), o sha256 e a contagem de cada tabela contra o json, e o formato de
@@ -173,7 +180,10 @@ def next_tables(cat: dict, known_codes: Iterable[str], states: Iterable[str], fe
             raise TableError(f"{NEXT_MANIFEST_FILE} descreve outros arquivos")
         texts = []
         for entry, name in zip(entries, names):
-            text = fetch(url + name)
+            try:
+                text = fetch(url + name)
+            except net.PermanentError as e:  # com o json lá, a tabela que falta não é o caso comum: não pode passar calada
+                raise TableError(f"a release tem o {NEXT_MANIFEST_FILE} e não o {name}: {e}") from e
             if sha256_of(text) != entry["sha256"]:
                 raise TableError(f"{name} não bate com o sha256 do {NEXT_MANIFEST_FILE}")
             texts.append(text)
@@ -187,7 +197,7 @@ def next_tables(cat: dict, known_codes: Iterable[str], states: Iterable[str], fe
 
 
 def previous_tables(known_codes: Iterable[str], states: Iterable[str], catalog_path: Optional[Path] = None,
-                    fetch: Fetch = net.fetch_text,
+                    fetch: Fetch = read_release,
                     ) -> Tuple[TableTexts, Dict[str, Weight], Dict[str, Weight], List[str]]:
     """De onde a geração parte: (textos, pesos dos municípios, pesos dos estados, avisos).
 
@@ -235,7 +245,7 @@ def previous_tables(known_codes: Iterable[str], states: Iterable[str], catalog_p
     return texts, weights, state_weights, notes
 
 
-def check(catalog_path: Optional[Path] = None, fetch: Fetch = net.fetch_text) -> Tuple[Inputs, List[str]]:
+def check(catalog_path: Optional[Path] = None, fetch: Fetch = read_release) -> Tuple[Inputs, List[str]]:
     """O que a geração confere antes de tudo (no lugar de municipalities.check): a malha municipal e as tabelas de
     pesos de que ela parte. Devolve as entradas e os avisos."""
     mesh = municipalities.load_mesh()

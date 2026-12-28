@@ -2,12 +2,15 @@
 lotes, a mescla dos resultados, a tabela de que a geração parte (proximo > normal > semente, e o que acontece quando
 uma não serve) e a subida do resultado do estudo na release."""
 import hashlib
+import io
 import json
 import shutil
 import sys
 import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
+from unittest import mock
 
 GENERATOR_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(GENERATOR_DIR))
@@ -106,6 +109,15 @@ class CheckTablesTest(Shared):
         with self.assertRaisesRegex(weights_tables.TableError, "cabeçalho"):
             weights_tables.check_tables("codigo;x\n", self.seed_texts.state_weights, self.mesh, self.states)
 
+    def test_a_date_that_does_not_exist_is_refused(self):
+        """No formato, mas fora do calendário: passava daqui e só derrubava a geração no catálogo, com os tiles prontos."""
+        municipal, state = self.seed_texts.weights, self.seed_texts.state_weights
+        day = self.seed_weights["1100015"].date
+        for bad in ("2026-11-31", "2026-13-01", "2026-00-10"):
+            for texts in ((municipal.replace(day, bad, 1), state), (municipal, state.replace(day, bad, 1))):
+                with self.subTest(bad), self.assertRaisesRegex(weights_tables.TableError, bad):
+                    weights_tables.check_tables(*texts, self.mesh, self.states)
+
 
 class RotationTest(Shared):
     def test_the_batch_is_the_oldest_rows_and_ties_go_by_code(self):
@@ -194,6 +206,14 @@ class MergeTest(unittest.TestCase):
     def test_a_new_municipality_gets_a_row(self):
         merged, updated = weights_tables.merge({}, [Outcome("7", (0.5, 0.3))], RELEASE_ID, "3.9.1", "2026-11-16")
         self.assertEqual((1, 1), (len(merged), updated))
+
+
+class FakeResponse(io.BytesIO):
+    """A resposta 200 de `net._open`, sem compressão."""
+    headers: dict = {}
+
+    def __init__(self, text):
+        super().__init__(text.encode("utf-8"))
 
 
 class PreviousHelpers(Shared):
@@ -459,6 +479,34 @@ class NextTablesTest(PreviousHelpers):
         files = self.next_files()
         files["pesos_moto_estados.proximo.csv"] = net.DownloadError("5 tentativas falharam")
         self.assert_falls_back_to_normal(files, "5 tentativas")
+
+    def test_a_manifest_whose_table_is_not_in_the_release_falls_back_and_says_so(self):
+        """Sem o json, o estudo não rodou, e isso é comum; com ele e sem a tabela que ele descreve, um lote se perdeu."""
+        for name in ("pesos_moto_municipios.proximo.csv", "pesos_moto_estados.proximo.csv"):
+            files = self.next_files()
+            del files[name]
+            with self.subTest(name):
+                self.assert_falls_back_to_normal(files, name)
+
+    def test_a_few_minutes_without_github_do_not_lose_the_batches_already_studied(self):
+        """A leitura de verdade, sem `fetch`: desistir cedo faz a geração partir das tabelas normais, ou da semente, e os
+        lotes refeitos desde então se perdem, porque a geração seguinte parte desta."""
+        weights_text, state_text, cat = self.normal()
+        files = {"pesos_moto_municipios.csv": weights_text, "pesos_moto_estados.csv": state_text, **self.next_files()}
+        slept = [0.0]
+
+        def open_url(url, timeout, headers=None):
+            if slept[0] < 180:
+                raise urllib.error.URLError("sem resposta")
+            return FakeResponse(files[url.rsplit("/", 1)[1]])
+
+        def sleep(seconds):
+            slept[0] += seconds
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(net, "_open", open_url), \
+                mock.patch.object(net.time, "sleep", sleep):
+            texts, _, _, notes = weights_tables.previous_tables(self.mesh, self.states, self.write_catalog(tmp, cat))
+        self.assertEqual((f"as tabelas próximo da release {RELEASE_ID}", []), (texts.origin, notes))
 
     def test_next_and_normal_both_bad_end_at_the_seed_with_two_notes(self):
         files = self.next_files()

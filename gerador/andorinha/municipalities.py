@@ -227,15 +227,23 @@ def load_weights(known_codes) -> Dict[str, Weight]:
     return weights
 
 
-def _checked_weight(number: int, highways: str, trails: str, tiles: str, version: str, date: str) -> Weight:
+def _is_day(text: str) -> bool:
+    """AAAA-MM-DD de um dia que existe: o formato sozinho deixa passar 2026-11-31."""
+    try:
+        return bool(_DATE.match(text) and date.fromisoformat(text))
+    except ValueError:
+        return False
+
+
+def _checked_weight(number: int, highways: str, trails: str, tiles: str, version: str, day: str) -> Weight:
     if not _WEIGHT.match(highways) or not _WEIGHT.match(trails):
         raise ValueError(f"linha {number}: peso fora de 0.0 a 1.0 com uma casa ({highways}, {trails})")
     if float(trails) > config.MOTORCYCLE_WEIGHTS_MAX_USE_TRAILS:
         raise ValueError(f"linha {number}: use_trails {trails} acima do teto "
                          f"{config.MOTORCYCLE_WEIGHTS_MAX_USE_TRAILS}")
-    if not _BUILD_ID.match(tiles) or not _VERSION.match(version) or not _DATE.match(date):
-        raise ValueError(f"linha {number}: geração, versão ou data fora do formato ({tiles}, {version}, {date})")
-    return Weight(float(highways), float(trails), tiles, version, date)
+    if not _BUILD_ID.match(tiles) or not _VERSION.match(version) or not _is_day(day):
+        raise ValueError(f"linha {number}: geração, versão ou data fora do formato ({tiles}, {version}, {day})")
+    return Weight(float(highways), float(trails), tiles, version, day)
 
 
 def parse_state_weights(text: str) -> Dict[str, Weight]:

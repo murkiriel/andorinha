@@ -209,7 +209,8 @@ class PrepareFromReleaseTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.url = config.RELEASE_URL.format(tag=BUILD_ID)
         self.files = {}
-        self.cat = {"build_id": BUILD_ID, "base": {}, "states": {}, "municipalities": {}}
+        self.cat = {"build_id": BUILD_ID, "valhalla_version": config.VALHALLA_VERSION, "base": {}, "states": {},
+                    "municipalities": {}}
         for name, tiles in (("base", ["0/000/001.gph"]), ("DF", ["1/000/002.gph", "2/000/003.gph"]),
                             ("GO", ["1/000/004.gph", "2/000/003.gph"])):
             plain = _io.BytesIO()
@@ -272,6 +273,13 @@ class PrepareFromReleaseTest(unittest.TestCase):
         self.cat["build_id"] = "2026-11-09-c17dff60"
         with self.assertRaisesRegex(RuntimeError, "geração"):
             self.prepare()
+
+    def test_tiles_of_another_valhalla_stop_the_study_before_the_download(self):
+        """As linhas refeitas saem com a versão do Valhalla do código: sobre tiles de outra, diriam uma mentira."""
+        self.cat["valhalla_version"] = "3.9.3"
+        with self.assertRaisesRegex(RuntimeError, "3.9.3"):
+            self.prepare()
+        self.assertEqual([], self.downloaded)
 
 
 def load_script():

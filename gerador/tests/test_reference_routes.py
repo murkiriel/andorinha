@@ -359,16 +359,20 @@ class PublishedMeasuresTest(unittest.TestCase):
         self.assertEqual((self.measured, None), (measured, problem))
         self.assertEqual(["https://exemplo/2026-12-20-85163dba/rotas_medidas.json"], asked)
 
-    def test_a_release_from_before_the_routes_is_not_a_problem(self):
-        def not_found(url):
-            raise net.PermanentError(f"{url}: HTTP 404")
-        self.assertEqual(({}, None), routes.published(self.catalog, self.book, not_found))
-        self.assertEqual(({}, None), routes.published(self.catalog.with_name("nenhum.json"), self.book, not_found))
+    def test_the_first_generation_has_nothing_to_compare_with(self):
+        def not_asked(url):
+            raise AssertionError(url)
+        self.assertEqual(({}, None), routes.published(self.catalog.with_name("nenhum.json"), self.book, not_asked))
 
-    def test_a_network_failure_or_a_broken_file_is_told_and_never_stops(self):
+    def test_a_failure_a_missing_or_a_broken_file_is_told_and_never_stops(self):
+        """O que para uma geração se mede contra a publicada: sem as medidas dela a conferência é outra, e isso não pode
+        passar calado, nem quando é a release que não as tem (toda geração as leva desde 2026-12-27)."""
         def down(url):
             raise net.DownloadError("fora do ar")
-        for fetch in (down, lambda url: "{", lambda url: "[]"):
+
+        def not_found(url):
+            raise net.PermanentError(f"{url}: HTTP 404")
+        for fetch in (down, not_found, lambda url: "{", lambda url: "[]"):
             measured, problem = routes.published(self.catalog, self.book, fetch)
             self.assertEqual({}, measured)
             self.assertIn("sem as medidas da geração publicada", problem)
@@ -442,7 +446,7 @@ class CheckTest(unittest.TestCase):
     def test_a_break_can_be_accepted_by_hand(self):
         gone = {"foz": "No path"}
         self.assertEqual(["foz (ida): sem rota (No path)"], self.run_check(gone)[0].breaks)
-        verdict, _ = self.run_check(gone, accepted=True)
+        verdict, _ = self.run_check(gone, published={}, accepted=True)
         self.assertEqual([], verdict.breaks)
         self.assertEqual(["foz (ida): sem rota (No path) (aceito por ANDORINHA_ACCEPT_ROUTES)"], verdict.warnings)
 

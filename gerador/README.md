@@ -452,9 +452,9 @@ mapa muda de verdade. **A geração para** (nada é publicado) no que é quebra 
 - 3 pares ou mais com a distância 30% ou mais fora ao mesmo tempo;
 - mais da metade dos pares fora de alguma faixa ao mesmo tempo.
 
-A quebra se mede contra a geração publicada, que traz as medidas dela na release (`rotas_medidas.json`); se a release não as
-tem, ou são de outro motor ou de outro perfil, contra a referência. Assim, uma quebra aceita uma vez não para as gerações
-seguintes. Conferida e sendo do mapa, dispara-se o `gerar` à mão com `accept_routes` marcado (`ANDORINHA_ACCEPT_ROUTES=1`
+A quebra se mede contra a geração publicada, que traz as medidas dela na release (`rotas_medidas.json`); se não dá para as
+ler (com aviso), ou são de outro motor ou de outro perfil, contra a referência. Assim, uma quebra aceita uma vez não para as
+gerações seguintes. Conferida e sendo do mapa, dispara-se o `gerar` à mão com `accept_routes` marcado (`ANDORINHA_ACCEPT_ROUTES=1`
 fora do Actions): a quebra vira aviso.
 
 Para aceitar um valor novo como referência, depois de conferir o mapa:

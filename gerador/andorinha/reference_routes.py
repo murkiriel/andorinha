@@ -289,12 +289,12 @@ Fetch = Callable[[str], str]
 
 
 def published(catalog: Path, book: Book, fetch: Fetch = net.fetch_text) -> Tuple[Measures, Optional[str]]:
-    """(as medidas da geração publicada, aviso). Vazio sem aviso quando a release não as tem (é de antes delas); com
-    aviso, quando a rede ou o arquivo falhou. Nunca levanta: sem elas a comparação é só com a referência."""
+    """(as medidas da geração publicada, aviso). Vazio sem aviso só quando não há geração publicada; com aviso, quando a
+    release não as tem ou a rede ou o arquivo falhou. Nunca levanta: sem elas a comparação é só com a referência."""
     try:
         url = json.loads(catalog.read_text(encoding="utf-8"))["release_url"]
         return read_measures(fetch(url + MEASURES_FILE), book), None
-    except (FileNotFoundError, net.PermanentError):
+    except FileNotFoundError:
         return {}, None
     except (net.DownloadError, ValueError, KeyError, TypeError, AttributeError) as e:
         return {}, f"sem as medidas da geração publicada ({e.__class__.__name__}: {e})"

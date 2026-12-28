@@ -46,6 +46,10 @@ STALE_DAYS = 9
 # 60 days" (docs.github.com, Events that trigger workflows, `schedule`; lido em 2026-12-24): o vigia também.
 IDLE_DAYS = 60
 
+# De quem são as issues fixas: o robô do Actions, que o gh escreve de um jeito na lista e de outro na busca, ou o dono do
+# repositório, que roda os scripts à mão. Login de pessoa não tem barra nem colchete: ninguém se passa pelo robô.
+AUTHORS = ("app/github-actions", "github-actions[bot]", config.GITHUB_REPO.split("/")[0])
+
 Gh = Callable[[Sequence[str]], Tuple[int, str, str]]
 
 
@@ -186,11 +190,11 @@ def routes_outcome(catalog: Path, fetch: reference_routes.Fetch = net.fetch_text
 
 
 def open_issue(gh: Gh, title: str) -> Optional[Dict[str, Any]]:
-    """A issue aberta com o título exato (`number`, `updatedAt` e `body`), ou None. A lista, e não a busca, que demora a
-    ver issue nova."""
+    """A issue aberta com o título exato (`number`, `updatedAt` e `body`) por um de AUTHORS, ou None. O repositório é
+    público: a de outra pessoa com o mesmo título calaria o aviso. A lista, e não a busca, que demora a ver issue nova."""
     issues = json.loads(_run(gh, ["issue", "list", "--state", "open", "--limit", "200",
-                                  "--json", "number,title,updatedAt,body"]))
-    found = [i for i in issues if i.get("title") == title]
+                                  "--json", "number,title,updatedAt,body,author"]))
+    found = [i for i in issues if i.get("title") == title and (i.get("author") or {}).get("login") in AUTHORS]
     return min(found, key=lambda i: i["number"]) if found else None
 
 

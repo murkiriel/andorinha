@@ -56,8 +56,9 @@ pula disparos agendados sem avisar: o segundo cobre o primeiro e, se o primeiro 
 Disparado à mão, gera na hora e só publica com `publish` marcado. Num fork, o agendamento não gera.
 
 Quem avisa são quatro issues fixas, que abrem e fecham sozinhas; quem acompanha o repositório recebe a notificação (a
-lógica fica em `andorinha/alert.py`). Duas são do job `alert` do `gerar`, que roda por último em todo disparo agendado
-(`scripts/alert.py`):
+lógica fica em `andorinha/alert.py`). Só contam as que o robô do Actions abriu, ou o dono do repositório: num repositório
+público, qualquer pessoa pode abrir uma com o mesmo título. Duas são do job `alert` do `gerar`, que roda por último em todo
+disparo agendado (`scripts/alert.py`):
 - **"Geração falhando"**: o `interval` ou o `generate` falhou. Cada nova falha comenta, com o link da execução; fecha na
   primeira geração que publicar.
 - **"Estudo dos pesos falhando"**: o `weights` falhou, no todo ou em alguma unidade (um município que derruba o Valhalla, um

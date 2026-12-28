@@ -14,7 +14,7 @@ from pathlib import Path
 
 GENERATOR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(GENERATOR))
-from andorinha import alert, net, reference_routes as routes  # noqa: E402
+from andorinha import alert, config, net, reference_routes as routes  # noqa: E402
 
 RUN = "https://github.com/murkiriel/andorinha/actions/runs/123"
 NOW = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
@@ -25,14 +25,16 @@ class FakeGh:
     de uma issue é a última vez em que algo a mudou."""
 
     def __init__(self):
-        self.issues = {}  # número -> {"title", "state", "body", "comments", "updatedAt"}
+        self.issues = {}  # número -> {"title", "state", "body", "comments", "updatedAt", "author"}
         self.commands = []
         self.fixed_error = None  # (código, stderr) para qualquer comando
         self.now = NOW
 
-    def add(self, title, state="OPEN", body=""):
+    def add(self, title, state="OPEN", body="", author="app/github-actions"):
+        """Uma issue de `author`: o robô do Actions, como a lista do gh o escreve, ou o login de uma pessoa."""
         number = len(self.issues) + 1
-        self.issues[number] = {"title": title, "state": state, "body": body, "comments": []}
+        self.issues[number] = {"title": title, "state": state, "body": body, "comments": [],
+                               "author": {"is_bot": author.startswith("app/"), "login": author}}
         self.touch(number)
         return number
 
@@ -141,6 +143,21 @@ class SyncTest(unittest.TestCase):
         self.assertEqual("aberta", self.sync("falhou"))
         self.assertEqual([], self.gh.issues[other]["comments"])
         self.assertEqual(2, len(self.open_ones()))
+
+    def test_an_issue_with_the_same_title_opened_by_someone_else_is_left_alone(self):
+        """O repositório é público: qualquer pessoa pode abrir uma issue com este título, e o robô a comentava e fechava em
+        vez de abrir a dele."""
+        other = self.gh.add(alert.GENERATION.title, author="visitante")
+        self.assertEqual(["nada", "aberta", "comentada", "fechada"],
+                         [self.sync(result) for result in ("ok", "falhou", "falhou", "ok")])
+        self.assertEqual(("OPEN", []), (self.gh.issues[other]["state"], self.gh.issues[other]["comments"]))
+
+    def test_the_issue_of_the_robot_counts_in_both_spellings_and_so_does_the_owners(self):
+        """O gh escreve o robô de um jeito na lista e de outro na busca; o dono é quem roda os scripts à mão."""
+        for author in ("app/github-actions", "github-actions[bot]", config.GITHUB_REPO.split("/")[0]):
+            self.gh = FakeGh()
+            self.gh.add(alert.GENERATION.title, author=author)
+            self.assertEqual("comentada", self.sync("falhou"), author)
 
     def test_gh_error_shows_what_gh_said(self):
         self.gh.fixed_error = (1, "HTTP 403: Resource not accessible by integration")
@@ -270,6 +287,11 @@ class StaleSyncTest(unittest.TestCase):
         self.assertIn("2026-12-13T17:30:00Z", issue["comments"][-1])
         self.assertEqual(3, len(issue["comments"]))
 
+    def test_someone_else_cannot_silence_the_notice(self):
+        """Uma issue alheia com este título, mexida há menos de uma semana, fazia a conferência dizer "avisada há pouco"."""
+        self.gh.add(alert.STALE.title, author="visitante")
+        self.assertEqual("aberta", self.sync("2026-11-15T17:30:00Z", 1))
+
     def test_the_issue_says_what_to_check_and_where(self):
         self.sync("2026-11-15T17:30:00Z")
         [issue] = self.gh.issues.values()
@@ -349,6 +371,15 @@ class RoutesTest(unittest.TestCase):
         self.assertNotIn("Foz do Iguaçu", issue["body"])
         self.assertEqual("fechada", self.sync())
         self.assertEqual("CLOSED", issue["state"])
+
+    def test_the_issue_of_someone_else_is_neither_the_notice_nor_rewritten(self):
+        """Com a lista de hoje no texto, ela fazia o robô responder "já aberta"; com qualquer outro, ele o trocava."""
+        foz = self.slower("foz-curitiba")
+        for body in (self.outcome(foz_curitiba=foz)[1], "outro assunto"):
+            self.gh = FakeGh()
+            other = self.gh.add(alert.ROUTES.title, body=body, author="visitante")
+            self.assertEqual("aberta", self.sync(foz_curitiba=foz))
+            self.assertEqual(body, self.gh.issues[other]["body"])
 
     def test_a_body_saved_with_other_line_endings_is_the_same_list(self):
         foz = self.slower("foz-curitiba")

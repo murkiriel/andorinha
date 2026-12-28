@@ -186,6 +186,13 @@ class ScheduledGenerationTest(unittest.TestCase):
         self.assertIn("python scripts/publish.py --release --commit --push", publish_step)
         self.assertNotIn("inputs.publish }}", publish_step)
 
+    def test_only_the_default_branch_publishes(self):
+        """O catálogo que se lê é o do branch principal: a release de um teste em outro branch iria ao ar, como a mais
+        recente, sem que ele apontasse para ela. Barrado no primeiro passo, e não depois de meia hora de geração."""
+        first = self.interval[self.interval.index("    steps:\n"):self.interval.index("actions/checkout@")]
+        self.assertIn("        if: inputs.publish && github.ref_name != github.event.repository.default_branch\n", first)
+        self.assertIn("          exit 1\n", first)
+
     def test_manual_run_can_choose_the_extract_source(self):
         """Para testar a Geofabrik no Actions sem esperar o openstreetmap.fr cair; vazio = a ordem padrão."""
         self.assertRegex(self.text, r'(?s)osm_sources:\n.*?type: string\n\s+default: ""\n')

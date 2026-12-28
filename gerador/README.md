@@ -53,7 +53,7 @@ geração publicada (`built_at` do `catalogo.json`) é de antes do último domin
 roda, estuda o lote de pesos e publica. Se a geração falhar, o disparo seguinte tenta de novo, e os dias seguintes também, até sair; uma
 geração à mão no meio da semana não adia a do domingo. São dois horários, fora da hora cheia, porque o GitHub atrasa ou
 pula disparos agendados sem avisar: o segundo cobre o primeiro e, se o primeiro já publicou, só confere a data e para.
-Disparado à mão, gera na hora e só publica com `publish` marcado. Num fork, o agendamento não gera.
+Disparado à mão, gera na hora e só publica com `publish` marcado, e do branch principal. Num fork, o agendamento não gera.
 
 Quem avisa são cinco issues fixas, que abrem e fecham sozinhas; quem acompanha o repositório recebe a notificação (a
 lógica fica em `andorinha/alert.py`). Só contam as que o robô do Actions abriu, ou o dono do repositório: num repositório

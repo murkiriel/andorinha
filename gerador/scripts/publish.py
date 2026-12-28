@@ -27,7 +27,10 @@ Não publica se:
 - já existe uma release PUBLICADA com o mesmo build_id (um rascunho é retomado), salvo quando o catalogo.json da raiz
   ainda não aponta para ela e ela confere com o catálogo dela: a publicação anterior caiu antes do push, e segue esse
   catálogo para o commit,
-- com --commit, o git do repositório não está com o e-mail anônimo do GitHub.
+- com --commit, o git do repositório não está com o e-mail anônimo do GitHub,
+- com --push, o checkout está sem branch ou o catalogo.json do branch no GitHub já não é o dele (outra execução publicou
+  depois do checkout): o commit do catálogo daria conflito, com a release já no ar,
+- o README da raiz está sem os marcadores da tabela "Baixar por estado", que vai no mesmo commit.
 
 Antes do push, o git faz `pull --rebase` do mesmo branch, e um push recusado é tentado mais uma vez.
 
@@ -116,6 +119,18 @@ def main() -> None:
     if not args.release:
         print("Nada publicado (use --release).")
         return
+    if args.push:
+        try:
+            moved = publishing.moved_catalog(publishing.git_real)
+        except publishing.GitError as e:
+            moved = str(e)
+        if moved:
+            sys.exit(f"Não publicado: {moved}.")
+    readme = config.REPO / "README.md"
+    try:
+        publishing.update_readme(readme.read_text(encoding="utf-8"), publishing.downloads_table(cat))
+    except ValueError as e:
+        sys.exit(f"Não publicado: {e}.")
 
     tag = cat["build_id"]
     files = publishing.release_files(cat, config.DIST)  # os pacotes, os arquivos de apoio, as tabelas de pesos, o LICENCA-DADOS.txt e o catalogo.json
@@ -141,7 +156,6 @@ def main() -> None:
         root_catalog.write_text(text, encoding="utf-8", newline="\n")
         print(f"A release {tag} já estava publicada e o catálogo da raiz não apontava para ela: segue o catálogo dela.")
 
-    readme = config.REPO / "README.md"
     readme.write_text(publishing.update_readme(readme.read_text(encoding="utf-8"), publishing.downloads_table(cat)),
                       encoding="utf-8")
     print(f"catalogo.json e a tabela de downloads do README gravados ({config.REPO})")

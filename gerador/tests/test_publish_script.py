@@ -76,14 +76,14 @@ class PublishScriptTest(unittest.TestCase):
         (self.dist / "catalogo.json").write_text(json.dumps(self.new), encoding="utf-8")
         (self.dist / "andorinha-base.tar.zst").write_bytes(self.package)
 
-    def run_script(self, gh, release=None):
+    def run_script(self, gh, release=None, update_readme=lambda text, table: table + "\n"):
         """Roda `publish.py --release --commit --push`; `release`: o que publish_release faz (None: o de verdade)."""
         patches = [mock.patch.object(config, "REPO", self.job), mock.patch.object(config, "DIST", self.dist),
                    mock.patch.object(publishing, "gh_real", gh),
                    mock.patch.object(publishing, "check", lambda *a: []),
                    mock.patch.object(publishing, "release_files", lambda cat, dist: [dist / cat["base"]["file"]]),
                    mock.patch.object(publishing, "downloads_table", lambda cat: cat["build_id"]),
-                   mock.patch.object(publishing, "update_readme", lambda text, table: table + "\n"),
+                   mock.patch.object(publishing, "update_readme", update_readme),
                    mock.patch.object(sys, "argv", ["publish.py", "--release", "--commit", "--push"])]
         if release:
             patches.append(mock.patch.object(publishing, "publish_release", release))
@@ -108,6 +108,67 @@ class PublishScriptTest(unittest.TestCase):
         self.run_script(FakeGh(), release=lambda *a: None)
         self.assertEqual(TAG, json.loads(self.remote_file("catalogo.json"))["build_id"])
         self.assertEqual("x==2\n", self.remote_file("requirements.txt"))
+
+    def another_publication(self) -> str:
+        """Outra execução publica (muda o catálogo no GitHub) depois do checkout do job; devolve o build_id dela."""
+        subprocess.run(["git", "clone", "-q", str(self.remote), str(self.other)], check=True, capture_output=True)
+        other = "2026-11-20-aaaaaaaa"
+        (self.other / "catalogo.json").write_text(json.dumps(catalog(other, b"da outra")), encoding="utf-8")
+        (self.other / "README.md").write_text(other + "\n", encoding="utf-8")
+        git(self.other, "commit", "-q", "-am", f"Geração {other}")
+        git(self.other, "push", "-q")
+        return other
+
+    def test_nothing_goes_up_if_another_run_published_after_the_checkout(self):
+        """O commit do catálogo daria conflito com o da outra publicação, depois de a release já estar no ar: ficaria uma
+        release que nenhum catálogo aponta. Tem de parar antes de criar a release."""
+        other = self.another_publication()
+        released = []
+        with self.assertRaises(SystemExit) as stop:
+            self.run_script(FakeGh(), release=lambda *a: released.append(a))
+        self.assertEqual([], released)
+        self.assertIn(other, str(stop.exception))
+        self.assertEqual(other, json.loads(self.remote_file("catalogo.json"))["build_id"])
+
+    def test_nothing_goes_up_if_the_readme_lost_the_markers(self):
+        """A tabela do README vai no commit do catálogo: descobrir que ela não entra só depois da release deixaria cada
+        disparo com mais uma release sem catálogo."""
+        released, real = [], publishing.update_readme
+        with self.assertRaises(SystemExit) as stop:
+            self.run_script(FakeGh(), release=lambda *a: released.append(a), update_readme=real)  # o README é "antes"
+        self.assertEqual([], released)
+        self.assertIn("marcadores", str(stop.exception))
+
+    def test_the_shallow_checkout_of_actions_also_takes_a_commit_that_arrived(self):
+        """O actions/checkout traz só o último commit (depth 1): o fetch, o rebase e o push têm de funcionar nele."""
+        shallow = self.job.parent / "raso"
+        subprocess.run(["git", "clone", "-q", "--depth", "1", self.remote.as_uri(), str(shallow)], check=True,
+                       capture_output=True)
+        for key, value in (("user.name", "robo"), ("user.email", "1+robo@users.noreply.github.com"),
+                           ("commit.gpgsign", "false")):
+            git(shallow, "config", key, value)
+        subprocess.run(["git", "clone", "-q", str(self.remote), str(self.other)], check=True, capture_output=True)
+        for n in ("1", "2"):
+            (self.other / "requirements.txt").write_text(f"x=={n}\n", encoding="utf-8")
+            git(self.other, "add", ".")
+            git(self.other, "commit", "-q", "-m", f"Bump x {n}")
+        git(self.other, "push", "-q")
+        self.job = shallow
+        self.run_script(FakeGh(), release=lambda *a: None)
+        self.assertEqual(TAG, json.loads(self.remote_file("catalogo.json"))["build_id"])
+        self.assertEqual("x==2\n", self.remote_file("requirements.txt"))
+
+    def test_without_the_network_to_check_the_catalog_the_publication_goes_on_with_a_warning(self):
+        """A conferência é um cuidado a mais: um fetch que falha não joga fora uma geração pronta."""
+        def fake_git(*args):
+            if args[0] == "rev-parse":
+                return 0, "main\n", ""
+            return (1, "", "could not resolve host") if args[0] == "fetch" else (0, "", "")
+
+        said = []
+        self.assertIsNone(publishing.moved_catalog(fake_git, log=said.append))
+        self.assertIn("could not resolve host", said[-1])
+        self.assertTrue(said[-1].startswith("::warning::"))
 
     def test_a_published_release_the_root_does_not_point_to_goes_on_with_its_own_catalog(self):
         # a publicação anterior caiu antes do push; os pacotes gerados de novo não saíram iguais

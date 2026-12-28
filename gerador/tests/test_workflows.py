@@ -114,6 +114,13 @@ class ScheduledGenerationTest(unittest.TestCase):
         self.assertRegex(self.interval, r"- uses: actions/checkout@[0-9a-f]{40}  # v[\d.]+\n\s+with:\n"
                                         r"\s+ref: \$\{\{ github\.ref \}\}\n")
 
+    def test_the_generation_starts_from_the_branch_as_it_is_now(self):
+        """O mesmo vale para quem gera: no commit do disparo, um run que esperou na fila (ou foi refeito dias depois)
+        partiria do catálogo, dos pesos e das medidas de antes da outra publicação (ver test_publish_script.py)."""
+        self.assertRegex(self.generate, r"- uses: actions/checkout@[0-9a-f]{40}  # v[\d.]+\n\s+id: code\n\s+with:\n"
+                                        r"\s+ref: \$\{\{ github\.ref \}\}\n")
+        self.assertIn("      commit: ${{ steps.code.outputs.commit }}\n", self.generate)
+
     def test_can_still_be_started_by_hand(self):
         self.assertIn("  workflow_dispatch:\n", self.text)
 
@@ -273,6 +280,12 @@ class WeightsStudyJobTest(unittest.TestCase):
         self.assertIn('scripts/weights.py study --release "$TAG"', commands)
         self.assertIn('scripts/weights.py upload --tag "$TAG"', commands)
         self.assertIn("TAG: ${{ needs.generate.outputs.build_id }}", self.weights)
+
+    def test_the_study_runs_the_code_that_made_the_generation(self):
+        """O generate parte da ponta do branch, que pode ser mais nova que o commit do disparo: o estudo usa o mesmo
+        código (a malha, o formato das tabelas, a versão do Valhalla), nem mais velho nem mais novo."""
+        self.assertRegex(self.weights, r"- uses: actions/checkout@[0-9a-f]{40}  # v[\d.]+\n\s+with:\n"
+                                       r"\s+ref: \$\{\{ needs\.generate\.outputs\.commit \}\}\n")
 
     def test_only_the_study_job_gets_the_token_to_upload_to_the_release(self):
         upload = self.weights[self.weights.index("- name: Subir o resultado na release"):]

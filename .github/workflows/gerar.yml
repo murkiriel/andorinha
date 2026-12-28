@@ -100,6 +100,8 @@ jobs:
     outputs:
       # O build_id da geração publicada (vazio se este disparo não publicou): o job weights só roda se houver.
       build_id: ${{ steps.release.outputs.build_id }}
+      # O commit de que a geração saiu: o job weights estuda com o mesmo código.
+      commit: ${{ steps.code.outputs.commit }}
     env:
       PUBLISH: ${{ github.event_name == 'schedule' || inputs.publish == true }}
       SWAP_GB: "12"
@@ -108,7 +110,13 @@ jobs:
       ANDORINHA_OSM_SOURCES: ${{ inputs.osm_sources }}
       ANDORINHA_ACCEPT_ROUTES: ${{ inputs.accept_routes && '1' || '' }}
     steps:
+      # O branch como está agora, como no interval, e não o commit do disparo: um run que esperou na fila atrás de outro
+      # que publicou, ou foi refeito dias depois, partiria do catálogo velho (os pesos, as medidas e as contagens com que
+      # se compara), e o commit do catálogo dele daria conflito com o novo.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        id: code
+        with:
+          ref: ${{ github.ref }}
 
       - name: Liberar disco
         run: |
@@ -199,6 +207,8 @@ jobs:
       ANDORINHA_WEIGHTS_MINUTES: "300"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ needs.generate.outputs.commit }}
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:

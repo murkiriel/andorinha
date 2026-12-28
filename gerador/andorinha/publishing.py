@@ -62,8 +62,38 @@ def git_real(*args: str) -> Tuple[int, str, str]:
     return r.returncode, r.stdout, r.stderr
 
 
+def _branch(git: Git) -> str:
+    code, output, _ = git("rev-parse", "--abbrev-ref", "HEAD")
+    branch = output.strip() if code == 0 else ""
+    if not branch or branch == "HEAD":
+        raise GitError("git rev-parse: o checkout está sem branch; não dá para enviar o catálogo")
+    return branch
+
+
+def moved_catalog(git: Git, log: Callable[[str], None] = print) -> Optional[str]:
+    """Por que não publicar agora, ou None: o catalogo.json do branch no GitHub já não é o deste checkout, porque outra
+    execução publicou depois dele. O `pull --rebase` do push daria conflito com o catálogo dela, e a release, que sobe
+    antes, ficaria no ar sem nenhum catálogo que aponte para ela. Sem rede para conferir, avisa e segue: é um cuidado a
+    mais, e o push confere de novo. Levanta GitError se o checkout está sem branch."""
+    branch = _branch(git)
+    code, output, error = git("fetch", "origin", branch)
+    if code != 0:
+        log(f"::warning::não deu para conferir se outra geração foi publicada depois do checkout "
+            f"({error.strip() or output.strip()})")
+        return None
+    here, there = (git("show", f"{ref}:{CATALOG_FILE}")[1] for ref in ("HEAD", "FETCH_HEAD"))
+    if here == there:
+        return None
+    try:
+        build_id = json.loads(there)["build_id"]
+    except (ValueError, KeyError, TypeError):
+        build_id = "(ilegível)"
+    return (f"o {CATALOG_FILE} do branch {branch} no GitHub mudou depois deste checkout (agora é o da geração {build_id}): "
+            "atualize o checkout e gere de novo")
+
+
 def push_with_retry(git: Git, log: Callable[[str], None] = print, attempts: int = 2) -> None:
-    """Envia o commit do catálogo. O checkout é da ponta do branch no começo do job, e a geração leva uns 40 minutos:
+    """Envia o commit do catálogo. O checkout é da ponta do branch no começo do job, e a geração leva de 20 a 40 minutos:
     um commit que entrou nesse meio tempo (o do Dependabot, por exemplo) faria o push ser recusado, com a release já no
     ar e o catálogo não. Por isso, antes de cada push, `git pull --rebase` do mesmo branch e, se mesmo assim o push for
     recusado, mais uma tentativa."""
@@ -71,10 +101,7 @@ def push_with_retry(git: Git, log: Callable[[str], None] = print, attempts: int 
         code, output, error = git(*args)
         return code == 0, (error.strip() or output.strip())
 
-    code, output, _ = git("rev-parse", "--abbrev-ref", "HEAD")
-    branch = output.strip() if code == 0 else ""
-    if not branch or branch == "HEAD":
-        raise GitError("git rev-parse: o checkout está sem branch; não dá para enviar o catálogo")
+    branch = _branch(git)
     for attempt in range(1, attempts + 1):
         log(f"git pull --rebase origin {branch}")
         ok, said = run("pull", "--rebase", "origin", branch)

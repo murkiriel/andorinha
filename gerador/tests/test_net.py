@@ -1,9 +1,11 @@
+import gzip
 import hashlib
 import sys
 import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from andorinha import net  # noqa: E402
@@ -65,6 +67,14 @@ class DownloadTest(unittest.TestCase):
             net.download(s.url("/a"), self.dest, identity="v1", delay=0)
             self.assertEqual(SAMPLE_DATA, self.dest.read_bytes())
 
+    def test_gzip_that_does_not_decompress_is_retried(self):
+        with FakeServer() as s:
+            s.files["/a"] = SAMPLE_DATA
+            s.gzip_bodies["/a"] = [b"isto nao e gzip", gzip.compress(SAMPLE_DATA)[:-20]]
+            net.download(s.url("/a"), self.dest, delay=0)
+            self.assertEqual(SAMPLE_DATA, self.dest.read_bytes())
+            self.assertEqual(3, len(s.requests))
+
     def test_404_fails_immediately(self):
         with FakeServer() as s:
             t0 = time.time()
@@ -79,6 +89,22 @@ class DownloadTest(unittest.TestCase):
             with self.assertRaises(net.DownloadError):
                 net.download(s.url("/a"), self.dest, attempts=3, delay=0)
             self.assertEqual(3, len(s.requests))
+
+    def test_a_download_that_takes_too_long_stops_and_is_not_tried_again(self):
+        clock = [0.0]
+
+        def slow() -> bytes:
+            clock[0] += 100
+            return SAMPLE_DATA
+
+        with FakeServer() as s, mock.patch.object(net, "_clock", lambda: clock[0]):
+            s.files["/a"] = slow
+            with self.assertRaises(net.TooSlow):
+                net.download(s.url("/a"), self.dest, delay=0, limit=60)
+            self.assertEqual(1, len(s.requests))
+            self.assertFalse(self.dest.exists())
+            net.download(s.url("/a"), self.dest, delay=0, limit=200)
+            self.assertEqual(SAMPLE_DATA, self.dest.read_bytes())
 
     def test_partial_of_other_version_is_discarded(self):
         with FakeServer() as s:
@@ -112,6 +138,24 @@ class TextTest(unittest.TestCase):
             s.files["/t"] = "ação\n".encode()
             s.gzip_always.add("/t")
             self.assertEqual("ação\n", net.fetch_text(s.url("/t"), delay=0))
+
+    def test_text_that_came_broken_is_asked_again(self):
+        """Um corpo que não descomprime, que acaba antes do fim ou que não é UTF-8: antes, o primeiro e o terceiro subiam
+        como um erro que ninguém esperava, e o segundo passava por texto inteiro."""
+        whole = gzip.compress("ação inteira\n".encode() * 50)
+        for body in (b"isto nao e gzip", whole[:-12], gzip.compress(b"\xff\xfe\x00")):
+            with self.subTest(body=body[:10]), FakeServer() as s:
+                s.files["/t"] = "ação\n".encode()
+                s.gzip_bodies["/t"] = [body]
+                self.assertEqual("ação\n", net.fetch_text(s.url("/t"), delay=0))
+                self.assertEqual(2, len(s.requests))
+
+    def test_text_always_broken_is_a_download_error(self):
+        with FakeServer() as s:
+            s.files["/t"] = b"\xff\xfe\x00"
+            with self.assertRaises(net.DownloadError):
+                net.fetch_text(s.url("/t"), delay=0)
+            self.assertEqual(3, len(s.requests))
 
     def test_text_404_fails_immediately(self):
         with FakeServer() as s:

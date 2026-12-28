@@ -15,7 +15,8 @@ class FakeServer:
     respostas desse caminho, manda o Content-Length inteiro mas fecha a conexão depois de n bytes (uma vez por item
     da lista). `no_range`: caminhos em que o servidor ignora Range e sempre manda 200. `code[caminho]`: status fixo.
     `gzip_always`: caminhos que vão sempre comprimidos (Content-Encoding: gzip, 200, sem Range), mesmo sem o cliente
-    pedir, como o IBGE faz com o urllib nos executores do GitHub Actions. `redirect[caminho] = destino`: responde 307
+    pedir, como o IBGE faz com o urllib nos executores do GitHub Actions. `gzip_bodies[caminho] = [corpos]`: as próximas
+    respostas vão com esses bytes e dizem que são gzip (um corpo estragado no caminho). `redirect[caminho] = destino`: responde 307
     (ou o status de `redirect_status[caminho]`, ex.: 301) com `Location: destino`, como o `-latest` da Geofabrik, que
     dá dois saltos até o arquivo datado do dia."""
 
@@ -25,6 +26,7 @@ class FakeServer:
         self.no_range: set = set()
         self.code: Dict[str, int] = {}
         self.gzip_always: set = set()
+        self.gzip_bodies: Dict[str, List[bytes]] = {}
         self.redirect: Dict[str, str] = {}
         self.redirect_status: Dict[str, int] = {}
         self.requests: List[Tuple[str, Optional[str]]] = []
@@ -54,8 +56,9 @@ class FakeServer:
                     self.end_headers()
                     return
                 data = content() if callable(content) else content
-                if self.path in server.gzip_always:
-                    body = gzip.compress(data)
+                if server.gzip_bodies.get(self.path) or self.path in server.gzip_always:
+                    bodies = server.gzip_bodies.get(self.path)
+                    body = bodies.pop(0) if bodies else gzip.compress(data)
                     self.send_response(200)
                     self.send_header("Content-Encoding", "gzip")
                     self.send_header("Content-Length", str(len(body)))

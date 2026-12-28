@@ -227,6 +227,36 @@ class GeofabrikTest(SourcesTestCase):
         self.assertEqual(self.dated("261106"), meta["url"])
         self.assertEqual(GF_OLD, self.pbf.read_bytes())
 
+    def test_day_whose_file_keeps_failing_or_comes_wrong_goes_to_the_previous(self):
+        """O .md5 do dia responde, mas o arquivo dá 502 em todas as tentativas, ou chega com outro md5 (ainda subindo para
+        os espelhos): o do dia anterior serve do mesmo jeito que quando dá 404."""
+        for name, broken in (("502", None), ("outro md5", GF[:-10] + b"pela metade")):
+            with self.subTest(name):
+                serve_geofabrik(self.server, days={"261107": GF, "261106": GF_OLD}, latest="261107")
+                if broken is None:
+                    self.server.code["/gf/brazil/brazil-261107.osm.pbf"] = 502
+                else:
+                    self.server.files["/gf/brazil/brazil-261107.osm.pbf"] = broken
+                meta = self.extract()
+                self.assertEqual(self.dated("261106"), meta["url"])
+                self.assertEqual(GF_OLD, self.pbf.read_bytes())
+                self.assertIn("pulados: brazil-261107.osm.pbf", self.log)
+
+    def test_a_slow_server_is_not_asked_for_the_other_days(self):
+        """Lento é o servidor, não o arquivo: cada dia a mais custaria outro tanto."""
+        clock = [0.0]
+
+        def slow() -> bytes:
+            clock[0] += 60 * config.OSM_DOWNLOAD_MINUTES + 1
+            return GF
+
+        serve_geofabrik(self.server, days={"261107": GF, "261106": GF_OLD}, latest="261107")
+        self.server.files["/gf/brazil/brazil-261107.osm.pbf"] = slow
+        with mock.patch.object(net, "_clock", lambda: clock[0]), self.assertRaises(RuntimeError) as ctx:
+            sources.osm_extract()
+        self.assertIn("lento demais", str(ctx.exception))
+        self.assertEqual(0, self.hits("/gf/brazil/brazil-261106.osm.pbf"))
+
     def test_third_candidate_answers(self):
         """A listagem tem 4 datados, o `-latest` aponta o mais novo: tenta 3 (261109, 261108, 261107) e para no 3º."""
         serve_geofabrik(self.server, days={"261107": GF}, latest="261109", listed=["261106", "261107", "261108", "261109"])
@@ -355,6 +385,38 @@ class FallbackTest(SourcesTestCase):
         meta = self.extract()
         self.assertEqual(md5(GF), meta["md5"])
         self.assertEqual(GF, self.pbf.read_bytes())
+
+    def test_first_source_with_a_garbled_answer_uses_the_next(self):
+        """200 com um corpo que não serve (bytes que não são texto, uma página ou um pedaço no lugar do state.txt ou do md5):
+        é uma fonte que falhou, como as outras. Antes, os bytes derrubavam a geração, a hora pela metade ia para o catálogo
+        e a página no lugar do md5 fazia baixar o extrato inteiro para conferir com um md5 que não existe."""
+        page = b"<html><body>Too many requests</body></html>\n"
+        cases = {"bytes": ("/fr/state.txt", b"\xff\xfe\x00timestamp=2026"),
+                 "pagina no state": ("/fr/state.txt", b"<a href='x?timestamp=0'>\n" + page),
+                 "state sem hora": ("/fr/state.txt", b"sequenceNumber=1\ntimestamp=2026-11-07\n"),
+                 "pagina no md5": ("/fr/x.md5", page), "md5 vazio": ("/fr/x.md5", b"\n")}
+        for name, (path, body) in cases.items():
+            with self.subTest(name), mock.patch.dict(self.server.files, {path: body}):
+                self.pbf.unlink(missing_ok=True)
+                asked = self.requested("/fr/x.pbf")
+                meta = self.extract()
+                self.assertEqual(self.dated("261107"), meta["url"])
+                self.assertEqual(GF_TIME, meta["timestamp"])
+                self.assertEqual(asked, self.requested("/fr/x.pbf"))  # nem começou a baixar o extrato
+
+    def test_first_source_sending_too_slowly_uses_the_next(self):
+        clock = [0.0]
+
+        def slow() -> bytes:
+            clock[0] += 60 * config.OSM_DOWNLOAD_MINUTES + 1
+            return B
+
+        self.server.files["/fr/x.pbf"] = slow
+        with mock.patch.object(net, "_clock", lambda: clock[0]):
+            meta = self.extract()
+        self.assertEqual(self.dated("261107"), meta["url"])
+        self.assertEqual(1, self.hits("/fr/x.pbf"))
+        self.assertIn("lento demais", self.log)
 
     def test_all_sources_down_fails_naming_each_one(self):
         self.server.code["/fr/state.txt"] = 503

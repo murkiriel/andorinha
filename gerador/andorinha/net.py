@@ -8,8 +8,10 @@
   arquivo é descartada em vez de emendada com a nova.
 - Corpo comprimido (Content-Encoding gzip ou deflate) é descomprimido na hora de gravar. O urllib não pede
   compressão, mas há servidor que manda assim mesmo (o IBGE, para os executores do GitHub Actions).
-- Erro permanente (4xx, exceto 408 e 429) falha na hora, sem esperar. Os demais (5xx, conexão, tempo esgotado) são
-  retentados com espera crescente.
+- Erro permanente (4xx, exceto 408 e 429) falha na hora, sem esperar. Os demais (5xx, conexão, tempo esgotado, corpo que
+  chega estragado) são retentados com espera crescente. Tudo o que falha sai como DownloadError: é por ele que quem chama
+  passa à fonte reserva.
+- `limit` dá um tempo para o download inteiro: um servidor que manda aos pouquinhos nunca falha, mas também não acaba.
 """
 from __future__ import annotations
 
@@ -26,6 +28,7 @@ from . import config
 from .util import CHUNK
 
 RETRYABLE_4XX = {408, 429}
+_clock = time.monotonic  # os testes trocam
 
 
 class DownloadError(RuntimeError):
@@ -34,6 +37,10 @@ class DownloadError(RuntimeError):
 
 class PermanentError(DownloadError):
     """O servidor respondeu com um erro que não passa tentando de novo (ex.: 404)."""
+
+
+class TooSlow(DownloadError):
+    """O download não acabou no tempo dado: tentar de novo no mesmo lugar só gastaria mais."""
 
 
 def _open(url: str, timeout: float, headers: Optional[dict] = None):
@@ -75,12 +82,16 @@ def fetch_text(url: str, attempts: int = 3, delay: float = 5, timeout: float = 6
                 decoder = _decoder(url, r)
             if decoder is not None:
                 body = decoder.decompress(body) + decoder.flush()
+                if not decoder.eof:
+                    raise DownloadError("corpo comprimido incompleto")
             return body.decode("utf-8")
+        except PermanentError:
+            raise
         except urllib.error.HTTPError as e:
             if _is_permanent(e):
                 raise PermanentError(f"{url}: HTTP {e.code}") from e
             error: Exception = e
-        except (OSError, http.client.HTTPException) as e:
+        except (OSError, http.client.HTTPException, zlib.error, UnicodeDecodeError, DownloadError) as e:
             error = e
         if attempt < attempts:
             time.sleep(delay * attempt)
@@ -142,8 +153,10 @@ def redirect_target(url: str, attempts: int = 3, delay: float = 5, max_hops: int
 
 
 def download(url: str, dest: Path, identity: Optional[str] = None, attempts: int = 5, delay: float = 10,
-             timeout: float = 120) -> None:
-    """Baixa `url` para `dest`, retomando de onde parou entre tentativas."""
+             timeout: float = 120, limit: Optional[float] = None) -> None:
+    """Baixa `url` para `dest`, retomando de onde parou entre tentativas. `limit`: os segundos que o download inteiro pode
+    levar, contando as tentativas; passando disso, levanta TooSlow."""
+    deadline = None if limit is None else _clock() + limit
     partial = dest.with_name(dest.name + ".parcial")
     origin = _origin_path(partial)
     if partial.exists() and (identity is None or not origin.exists()
@@ -173,6 +186,9 @@ def download(url: str, dest: Path, identity: Optional[str] = None, attempts: int
                     while chunk := r.read(CHUNK):
                         f.write(decoder.decompress(chunk) if decoder is not None else chunk)
                         received += len(chunk)
+                        if deadline is not None and _clock() > deadline:
+                            raise TooSlow(f"{url}: lento demais, passou do tempo com "
+                                          f"{(already_had + received) / 1e6:.0f} MB")
                     if decoder is not None:
                         f.write(decoder.flush())
                 if expected is not None and received != int(expected):
@@ -184,8 +200,11 @@ def download(url: str, dest: Path, identity: Optional[str] = None, attempts: int
             if origin.exists():
                 origin.unlink()
             return
-        except PermanentError:
+        except (PermanentError, TooSlow):
             raise
+        except zlib.error as e:  # o que já foi gravado saiu de um corpo estragado: não serve para retomar
+            partial.unlink(missing_ok=True)
+            error = e
         except urllib.error.HTTPError as e:
             if e.code == 416:  # o .parcial já passou do tamanho do arquivo: recomeça
                 partial.unlink(missing_ok=True)

@@ -13,7 +13,8 @@ download não corre contra a troca diária. O `-latest` só aponta para ele (doi
 segui-los: em 2026-09, a partir de uma rede doméstica, seguir o `-latest` entrou em redirecionamento sem fim). O datado
 do dia aparece na listagem da pasta horas antes de responder, então a geração tenta, em ordem, o que o `-latest` aponta e
 os datados mais novos da listagem, e usa o primeiro cujo .md5 responde (uma tentativa só, sem esperar: 404, 502 ou
-conexão caída passam ao próximo). A hora dos dados é a do cabeçalho do arquivo, não a do state.txt de agora.
+conexão caída passam ao próximo) e que baixa inteiro. A hora dos dados é a do cabeçalho do arquivo, não a do state.txt de
+agora.
 """
 from __future__ import annotations
 
@@ -31,19 +32,40 @@ RETRY_DELAY = 10
 
 Extract = Tuple[str, str, str]  # (url do arquivo baixado, timestamp, md5)
 
+TIMESTAMP_FORMAT = "%Y-%m-%dT%H:%M:%SZ"  # a hora dos dados no catálogo; publishing.older_generation a compara como texto
+# Um .md5 de verdade: 32 dígitos hexadecimais no começo. Uma página de erro com status 200 não passa.
+MD5_LINE = re.compile(r"^[0-9a-fA-F]{32}(\s|$)")
+
 
 def _state_timestamp(url: str) -> str:
-    """O `timestamp` de um state.txt de replicação (os `:` vêm escapados)."""
+    """O `timestamp` de um state.txt de replicação (os `:` vêm escapados). Levanta net.DownloadError se a resposta não
+    traz a hora no formato de sempre."""
     state = dict(line.split("=", 1) for line in net.fetch_text(url, delay=RETRY_DELAY).splitlines()
                  if "=" in line and not line.startswith("#"))
-    return state["timestamp"].strip().replace("\\:", ":")
+    timestamp = state.get("timestamp", "").strip().replace("\\:", ":")
+    try:
+        if datetime.strptime(timestamp, TIMESTAMP_FORMAT).strftime(TIMESTAMP_FORMAT) == timestamp:
+            return timestamp
+    except ValueError:
+        pass
+    raise net.DownloadError(f"{url}: resposta sem a hora dos dados")
+
+
+def _published_md5(url: str, attempts: int = 3, timeout: float = 60) -> str:
+    """O md5 de um arquivo `.md5` publicado. Levanta net.DownloadError se ele não responde ou se a resposta não é um md5."""
+    text = net.fetch_text(url, attempts=attempts, delay=RETRY_DELAY, timeout=timeout)
+    if MD5_LINE.match(text.strip()) is None:
+        raise net.DownloadError(f"{url}: resposta que não é um md5")
+    return text.split()[0].lower()
 
 
 def _published() -> Tuple[str, str]:
     """(timestamp, md5) do extrato publicado agora no openstreetmap.fr."""
-    timestamp = _state_timestamp(config.OSM_STATE_URL)
-    md5 = net.fetch_text(config.OSM_MD5_URL, delay=RETRY_DELAY).split()[0]
-    return timestamp, md5
+    return _state_timestamp(config.OSM_STATE_URL), _published_md5(config.OSM_MD5_URL)
+
+
+def _download(url: str, pbf: Path, md5: str) -> None:
+    net.download(url, pbf, identity=md5, delay=RETRY_DELAY, limit=config.OSM_DOWNLOAD_MINUTES * 60)
 
 
 def _local_matches(pbf: Path, local_meta: Path, md5: str) -> bool:
@@ -64,7 +86,7 @@ def _from_openstreetmap_fr(pbf: Path, local_meta: Path) -> Extract:
         return config.OSM_PBF_URL, timestamp, md5
     for attempt in (1, 2):
         print(f"[osm] baixando o extrato de {timestamp} do openstreetmap.fr...")
-        net.download(config.OSM_PBF_URL, pbf, identity=md5, delay=RETRY_DELAY)
+        _download(config.OSM_PBF_URL, pbf, md5)
         local = file_hash(pbf, "md5")
         if local == md5:
             break
@@ -80,8 +102,6 @@ def _from_openstreetmap_fr(pbf: Path, local_meta: Path) -> Extract:
 
 DATED = re.compile(r"/brazil-(\d{6})\.osm\.pbf$")
 LISTED = re.compile(r"brazil-(\d{6})\.osm\.pbf(?![\w.])")  # sem o .md5 e o .torrent que a listagem também traz
-# Um .md5 de verdade: 32 dígitos hexadecimais no começo. Uma página de erro com status 200 não passa.
-MD5_LINE = re.compile(r"^[0-9a-fA-F]{32}(\s|$)")
 
 
 def _geofabrik_candidates() -> List[str]:
@@ -115,14 +135,6 @@ def _geofabrik_candidates() -> List[str]:
     return urls
 
 
-def _dated_md5(url: str) -> str:
-    """O md5 publicado do arquivo datado, com uma tentativa só. Levanta net.DownloadError se não responde."""
-    text = net.fetch_text(url + ".md5", attempts=1, timeout=30)
-    if MD5_LINE.match(text.strip()) is None:
-        raise net.DownloadError(f"{url}.md5: resposta que não é um md5")
-    return text.split()[0].lower()
-
-
 def _dated_timestamp(pbf: Path, url: str) -> str:
     """A hora dos dados do arquivo baixado: a do cabeçalho do PBF. Se ele não dá, a meia-noite (UTC) do dia do nome do
     arquivo, que é o mais cedo possível, e o log avisa."""
@@ -131,7 +143,7 @@ def _dated_timestamp(pbf: Path, url: str) -> str:
     except (pbf_header.PbfHeaderError, OSError) as e:
         day = DATED.search(url)
         assert day is not None
-        stamp = datetime.strptime(day.group(1), "%y%m%d").replace(tzinfo=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        stamp = datetime.strptime(day.group(1), "%y%m%d").strftime(TIMESTAMP_FORMAT)
         print(f"[osm] AVISO: o cabeçalho de {url.rsplit('/', 1)[-1]} não deu a hora dos dados ({e}); usando "
               f"{stamp}, a meia-noite do dia do nome do arquivo")
         return stamp
@@ -142,23 +154,26 @@ def _from_geofabrik(pbf: Path, local_meta: Path) -> Extract:
     for url in _geofabrik_candidates():
         name = url.rsplit("/", 1)[-1]
         try:
-            md5 = _dated_md5(url)  # uma tentativa: sem resposta, passa ao anterior na hora (nada de esperar 5, 10, 15 s)
+            # uma tentativa: sem resposta, passa ao anterior na hora (nada de esperar 10 e 20 s)
+            md5 = _published_md5(url + ".md5", attempts=1, timeout=30)
         except net.DownloadError as e:
             skipped.append(f"{name}: {e}")
             print(f"[osm] Geofabrik: {name} não responde ({e}); tentando o anterior")
             continue
         if not _local_matches(pbf, local_meta, md5):
             print(f"[osm] baixando {name} da Geofabrik...")
-            try:
-                net.download(url, pbf, identity=md5, delay=RETRY_DELAY)
-            except net.PermanentError as e:  # o .md5 saiu e o arquivo ainda não: o mesmo caso, passa ao anterior
+            try:  # o .md5 saiu e o arquivo ainda não, ou não inteiro: o mesmo caso, passa ao anterior
+                _download(url, pbf, md5)
+                local = file_hash(pbf, "md5")
+                if local != md5:
+                    pbf.unlink()
+                    raise net.DownloadError(f"md5 do extrato não confere: {local} != {md5} publicado")
+            except net.TooSlow:
+                raise  # o servidor é o mesmo para os outros dias
+            except net.DownloadError as e:
                 skipped.append(f"{name}: {e}")
                 print(f"[osm] Geofabrik: {name} não baixa ({e}); tentando o anterior")
                 continue
-            local = file_hash(pbf, "md5")
-            if local != md5:  # o arquivo datado não muda: md5 diferente é arquivo corrompido
-                pbf.unlink()
-                raise RuntimeError(f"md5 do extrato não confere: {local} != {md5} publicado")
         timestamp = _dated_timestamp(pbf, url)
         print(f"[osm] Geofabrik: {name}, dados de {timestamp}" + (f" (pulados: {'; '.join(skipped)})" if skipped else ""))
         return url, timestamp, md5
@@ -207,7 +222,7 @@ def old_extract_note(timestamp: str, now: datetime) -> Optional[str]:
     se não. É só um registro: o extrato velho não barra a geração (a trava de publicação só olha o extrato mais velho
     que o publicado)."""
     try:
-        taken = datetime.strptime(timestamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+        taken = datetime.strptime(timestamp, TIMESTAMP_FORMAT).replace(tzinfo=timezone.utc)
     except ValueError:
         return None
     hours = int((now - taken).total_seconds() // 3600)

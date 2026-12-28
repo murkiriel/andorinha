@@ -2,7 +2,7 @@
 
 - **base**: todos os tiles do nível 0 (motorway, trunk, primary). É pequeno e permite rotas longas entre estados
   mesmo sem os pacotes das UFs do meio do caminho: longe da origem e do destino, o Valhalla só usa esse nível.
-- **UF**: os tiles dos níveis 1 e 2 que tocam o polígono da UF (com a margem de config.MARGEM_UF_GRAUS). Tile na
+- **UF**: os tiles dos níveis 1 e 2 que tocam o polígono da UF (com a margem de config.STATE_MARGIN_DEG). Tile na
   divisa entra nas duas UFs; o arquivo é o mesmo nos dois pacotes.
 
 Os tiles de um pacote apontam para os dos vizinhos, então todos os pacotes instalados juntos precisam ser da mesma

@@ -143,7 +143,6 @@ todos de novo, com o motor novo (o que falta e o histórico estão em [`gerador/
 |---|---|
 | `andorinha-base.tar.zst` | Nível 0 do Valhalla: motorway, trunk e primary do Brasil inteiro (quadrados de 4°) |
 | `andorinha-<UF>.tar.zst` | Níveis 1 (secondary e tertiary, quadrados de 1°) e 2 (demais vias, quadrados de 0,25°) que tocam a UF, pela malha oficial do IBGE com ~5 km de margem |
-
 | `andorinha-municipios-<UF>.geojson.zst` | Arquivo de apoio, fora dos pacotes: o contorno de cada município da UF e o peso do perfil de moto que serve a ele (ver [Municípios e pesos da moto](#municípios-e-pesos-da-moto)) |
 
 Tamanho, sha256, número de tiles e retângulo de cada pacote estão no `catalogo.json`.

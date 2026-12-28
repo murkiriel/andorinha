@@ -1,5 +1,6 @@
 # Avisa das versões novas por pull request: uma vez por mês e tudo junto por tipo. O projeto anda sozinho, e um pull
-# request por pacote e por semana só faria barulho. Nada entra sem os testes passarem e sem alguém aceitar.
+# request por pacote e por semana só faria barulho. Nada entra sem os testes passarem e sem alguém aceitar. Uma versão só
+# é proposta com uma semana de vida: dá tempo de um pacote adulterado ser descoberto e tirado do ar.
 #
 # O que olhar em cada um:
 # - Python: os requirements travados saem refeitos pelo uv, com os hashes. O da geração e o dos testes mudam juntos (um
@@ -14,6 +15,8 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ["*"]
@@ -22,6 +25,8 @@ updates:
     directory: /gerador
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7
     ignore:
       - dependency-name: pyvalhalla
     groups:

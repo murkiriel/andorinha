@@ -232,8 +232,9 @@ def release_outcome(gh: Gh, catalog: Path) -> Tuple[str, str]:
 
 def open_issue(gh: Gh, title: str) -> Optional[Dict[str, Any]]:
     """A issue aberta com o título exato (`number`, `updatedAt` e `body`) por um de AUTHORS, ou None. O repositório é
-    público: a de outra pessoa com o mesmo título calaria o aviso. A lista, e não a busca, que demora a ver issue nova."""
-    issues = json.loads(_run(gh, ["issue", "list", "--state", "open", "--limit", "200",
+    público: a de outra pessoa com o mesmo título calaria o aviso. A lista, e não a busca, que demora a ver issue nova; e
+    funda, porque ela vem das mais novas para as mais velhas."""
+    issues = json.loads(_run(gh, ["issue", "list", "--state", "open", "--limit", "1000",
                                   "--json", "number,title,updatedAt,body,author"]))
     found = [i for i in issues if i.get("title") == title and (i.get("author") or {}).get("login") in AUTHORS]
     return min(found, key=lambda i: i["number"]) if found else None

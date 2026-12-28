@@ -96,6 +96,12 @@ class DependabotTest(unittest.TestCase):
         """A versão do pyvalhalla é a dos tiles (config.VALHALLA_VERSION): quem lê os pacotes vem antes."""
         self.assertRegex(self.text, r"ignore:\n\s+- dependency-name: pyvalhalla\n")
 
+    def test_a_new_version_waits_a_week(self):
+        """Um pacote adulterado costuma ser descoberto e tirado do ar em dias: em cada tipo, a espera é declarada."""
+        kinds = self.text.split("package-ecosystem: ")[1:]
+        waits = [re.findall(r"\n    cooldown:\n      default-days: (\d+)\n", kind) for kind in kinds]
+        self.assertEqual([["7"]] * len(self.MANIFESTS), waits)
+
 
 if __name__ == "__main__":
     unittest.main()

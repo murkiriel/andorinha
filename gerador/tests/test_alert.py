@@ -73,7 +73,7 @@ class FakeGh:
             state = self.value(args, "--state").upper()
             fields = self.value(args, "--json").split(",")
             found = [{f: {"number": n, **i}[f] for f in fields} for n, i in self.issues.items() if i["state"] == state]
-            return 0, json.dumps(found), ""
+            return 0, json.dumps(found[::-1][:int(self.value(args, "--limit"))]), ""  # as mais novas primeiro
         if action == "create":
             number = self.add(self.value(args, "--title"), body=self.value(args, "--body"))
             return 0, f"https://github.com/x/y/issues/{number}\n", ""
@@ -178,6 +178,13 @@ class SyncTest(unittest.TestCase):
             self.gh = FakeGh()
             self.gh.add(alert.GENERATION.title, author=author)
             self.assertEqual("comentada", self.sync("falhou"), author)
+
+    def test_many_issues_of_other_people_do_not_hide_its_own(self):
+        """A lista do gh vem das mais novas para as mais velhas, cortada no limite: a do robô não pode cair fora dela."""
+        self.sync("falhou")
+        for n in range(300):
+            self.gh.add(f"Pergunta {n}", author="visitante")
+        self.assertEqual("comentada", self.sync("falhou"))
 
     def test_gh_error_shows_what_gh_said(self):
         self.gh.fixed_error = (1, "HTTP 403: Resource not accessible by integration")

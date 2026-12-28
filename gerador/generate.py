@@ -55,6 +55,7 @@ def _generate(from_stage: str, recorder: run_record.RunRecorder) -> str:
     with recorder.stage("osm"):
         osm = sources.osm_extract() if start <= 0 else json.loads(osm_meta_file.read_text(encoding="utf-8"))
     if start <= 0:  # com --from, o extrato é o de uma execução anterior e a idade dele não é da geração de agora
+        recorder.notes.extend(f"o extrato veio da reserva: {failure}" for failure in osm["failures"])
         stale = sources.old_extract_note(osm["timestamp"], datetime.now(timezone.utc))
         if stale:
             print(f"[gerar] AVISO: {stale}")

@@ -13,8 +13,10 @@ download não corre contra a troca diária. O `-latest` só aponta para ele (doi
 segui-los: em 2026-09, a partir de uma rede doméstica, seguir o `-latest` entrou em redirecionamento sem fim). O datado
 do dia aparece na listagem da pasta horas antes de responder, então a geração tenta, em ordem, o que o `-latest` aponta e
 os datados mais novos da listagem, e usa o primeiro cujo .md5 responde (uma tentativa só, sem esperar: 404, 502 ou
-conexão caída passam ao próximo) e que baixa inteiro. A hora dos dados é a do cabeçalho do arquivo, não a do state.txt de
-agora.
+conexão caída passam ao próximo) e que baixa inteiro.
+
+A hora dos dados é a do cabeçalho do arquivo baixado, nas duas fontes. O state.txt é outro arquivo: serve para saber,
+antes de baixar, se há versão nova e se a fonte parou.
 """
 from __future__ import annotations
 
@@ -30,7 +32,7 @@ from .util import file_hash
 # Espera base entre tentativas, em segundos (multiplicada pelo número da tentativa). Os testes zeram.
 RETRY_DELAY = 10
 
-Extract = Tuple[str, str, str]  # (url do arquivo baixado, timestamp, md5)
+Extract = Tuple[str, str, str]  # (url do arquivo baixado, a hora dos dados que a fonte anuncia, md5)
 
 TIMESTAMP_FORMAT = "%Y-%m-%dT%H:%M:%SZ"  # a hora dos dados no catálogo; publishing.older_generation a compara como texto
 # Um .md5 de verdade: 32 dígitos hexadecimais no começo. Uma página de erro com status 200 não passa.
@@ -155,24 +157,13 @@ def _midnight(url: str) -> str:
     return datetime.strptime(day.group(1), "%y%m%d").strftime(TIMESTAMP_FORMAT)
 
 
-def _dated_timestamp(pbf: Path, url: str) -> str:
-    """A hora dos dados do arquivo baixado: a do cabeçalho do PBF. Se ele não dá, a meia-noite (UTC) do dia do nome do
-    arquivo, que é o mais cedo possível, e o log avisa."""
-    try:
-        return pbf_header.file_timestamp(pbf)
-    except (pbf_header.PbfHeaderError, OSError) as e:
-        stamp = _midnight(url)
-        print(f"[osm] AVISO: o cabeçalho de {url.rsplit('/', 1)[-1]} não deu a hora dos dados ({e}); usando "
-              f"{stamp}, a meia-noite do dia do nome do arquivo")
-        return stamp
-
-
 def _from_geofabrik(pbf: Path, local_meta: Path) -> Extract:
     skipped: List[str] = []
     for url in _geofabrik_candidates():
         name = url.rsplit("/", 1)[-1]
         try:
-            _refuse_stopped(_midnight(url))
+            announced = _midnight(url)
+            _refuse_stopped(announced)
             # uma tentativa: sem resposta, passa ao anterior na hora (nada de esperar 10 e 20 s)
             md5 = _published_md5(url + ".md5", attempts=1, timeout=30)
         except (net.DownloadError, ValueError) as e:  # ValueError: seis dígitos que não são um dia
@@ -193,9 +184,8 @@ def _from_geofabrik(pbf: Path, local_meta: Path) -> Extract:
                 skipped.append(f"{name}: {e}")
                 print(f"[osm] Geofabrik: {name} não baixa ({e}); tentando o anterior")
                 continue
-        timestamp = _dated_timestamp(pbf, url)
-        print(f"[osm] Geofabrik: {name}, dados de {timestamp}" + (f" (pulados: {'; '.join(skipped)})" if skipped else ""))
-        return url, timestamp, md5
+        print(f"[osm] Geofabrik: {name}" + (f" (pulados: {'; '.join(skipped)})" if skipped else ""))
+        return url, announced, md5
     raise RuntimeError("nenhum arquivo datado da Geofabrik serviu: " + "; ".join(skipped))
 
 
@@ -205,9 +195,20 @@ SOURCES: Dict[str, Callable[[Path, Path], Extract]] = {
 }
 
 
+def _data_timestamp(pbf: Path, announced: str) -> str:
+    """A hora dos dados do arquivo baixado: a do cabeçalho do PBF, que vai dentro dele. A que a fonte anuncia (o state.txt,
+    ou o dia no nome do arquivo) só se o cabeçalho não a dá, e o log avisa."""
+    try:
+        return pbf_header.file_timestamp(pbf)
+    except (ValueError, OverflowError, OSError) as e:  # PbfHeaderError é um ValueError; um ano impossível dá qualquer um
+        print(f"[osm] AVISO: o cabeçalho do extrato não deu a hora dos dados ({e}); usando a que a fonte anuncia, {announced}")
+        return announced
+
+
 def osm_extract() -> Dict[str, Any]:
     """Garante data/raw/brazil-latest.osm.pbf na versão mais nova da primeira fonte que funcionar.
-    Devolve {path, url, timestamp, md5, size}; `url` diz de qual fonte (e, na Geofabrik, de qual dia) ele veio."""
+    Devolve {path, url, timestamp, md5, size, failures}; `url` diz de qual fonte (e, na Geofabrik, de qual dia) ele veio,
+    e `failures`, as que falharam antes dela."""
     unknown = [s for s in config.OSM_SOURCES if s not in SOURCES]
     if unknown or not config.OSM_SOURCES:
         raise ValueError(f"fonte do extrato desconhecida: {', '.join(unknown) or '(nenhuma)'} "
@@ -217,23 +218,23 @@ def osm_extract() -> Dict[str, Any]:
     local_meta = config.RAW / "brazil-latest.meta.json"
 
     failures: List[str] = []
-    found: Optional[Extract] = None
     for source in config.OSM_SOURCES:
         try:
-            found = SOURCES[source](pbf, local_meta)
+            url, announced, md5 = SOURCES[source](pbf, local_meta)
+            timestamp = _data_timestamp(pbf, announced)
+            _refuse_stopped(timestamp)
             break
         except (RuntimeError, OSError, KeyError, IndexError) as e:  # RuntimeError inclui net.DownloadError
             failures.append(f"{source}: {e.__class__.__name__}: {e}")
             print(f"[osm] AVISO: {source} falhou ({e.__class__.__name__}: {e})")
-    if found is None:
+    else:
         raise RuntimeError("nenhuma fonte entregou o extrato: " + "; ".join(failures))
-    url, timestamp, md5 = found
     if failures:
         print(f"[osm] extrato de {timestamp} veio da reserva: {url}")
-    print(f"[osm] {pbf.stat().st_size / 1e9:.2f} GB, md5 confere")
+    print(f"[osm] {pbf.stat().st_size / 1e9:.2f} GB, dados de {timestamp}, md5 confere")
     meta = {"path": str(pbf), "url": url, "timestamp": timestamp, "md5": md5, "size": pbf.stat().st_size}
     local_meta.write_text(json.dumps(meta, indent=2), encoding="utf-8")
-    return meta
+    return {**meta, "failures": failures}
 
 
 def old_extract_note(timestamp: str, now: datetime) -> Optional[str]:

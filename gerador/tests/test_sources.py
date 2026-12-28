@@ -322,12 +322,11 @@ class GeofabrikTest(SourcesTestCase):
         meta = self.extract()
         self.assertEqual(self.dated("261106"), meta["url"])
 
-    def test_header_that_cannot_be_read_uses_midnight_of_the_file_day_with_a_warning(self):
+    def test_header_that_cannot_be_read_uses_midnight_of_the_day_in_the_name_with_a_warning(self):
         serve_geofabrik(self.server, days={"261107": A})  # um "arquivo" que não começa com o cabeçalho de um PBF
         meta = self.extract()
         self.assertEqual("2026-11-07T00:00:00Z", meta["timestamp"])
-        self.assertIn("AVISO", self.log)
-        self.assertIn("meia-noite", self.log)
+        self.assertIn("AVISO: o cabeçalho", self.log)
 
     def test_timestamp_decides_the_older_generation_check(self):
         """A trava de extrato mais velho que o publicado compara o horário do arquivo, não o de quem olhou o state."""
@@ -372,6 +371,7 @@ class FallbackTest(SourcesTestCase):
     def test_first_source_answering_is_used(self):
         meta = sources.osm_extract()
         self.assertEqual(self.server.url("/fr/x.pbf"), meta["url"])
+        self.assertEqual([], meta["failures"])
         self.assertEqual(B, self.pbf.read_bytes())
         self.assertEqual(0, self.requested("/gf/"))
 
@@ -382,6 +382,7 @@ class FallbackTest(SourcesTestCase):
         self.assertEqual(GF, self.pbf.read_bytes())
         self.assertEqual(GF_TIME, meta["timestamp"])
         self.assertIn("veio da reserva", self.log)
+        self.assertEqual(["openstreetmap.fr"], [f.split(":")[0] for f in meta["failures"]])  # a geração faz disto uma nota
 
     def test_first_source_down_and_the_days_file_missing_uses_yesterdays_from_the_reserve(self):
         serve_geofabrik(self.server, days={"261106": GF_OLD}, latest="261107", listed=["261106", "261107"])
@@ -435,6 +436,29 @@ class FallbackTest(SourcesTestCase):
         meta = self.extract()
         self.assertEqual(self.dated("261107"), meta["url"])
         self.assertEqual(0, self.requested("/fr/x.pbf"))  # visto antes de baixar
+        self.assertIn("fonte parada", self.log)
+
+    def serve_in_the_first(self, content: bytes) -> None:
+        self.server.files["/fr/x.pbf"] = content
+        self.server.files["/fr/x.md5"] = f"{md5(content)}  brazil.osm.pbf\n".encode()
+
+    def test_the_time_of_the_data_is_the_one_inside_the_file(self):
+        """O state.txt é outro arquivo: lido no minuto da troca diária, é o do extrato de ontem (aqui, 07/11 às 00:33)."""
+        self.serve_in_the_first(fake_pbf.pbf("2026-11-08T00:58:49Z"))
+        self.assertEqual("2026-11-08T00:58:49Z", self.extract()["timestamp"])
+        self.assertNotIn("AVISO", self.log)
+
+    def test_a_header_with_an_impossible_time_is_like_one_without_it(self):
+        with mock.patch.object(sources.pbf_header, "replication_timestamp", return_value=10 ** 12):
+            self.assertEqual("2026-11-07T00:33:49Z", self.extract()["timestamp"])
+        self.assertIn("AVISO: o cabeçalho", self.log)
+
+    def test_a_fresh_state_does_not_hide_a_file_that_stopped(self):
+        self.serve_in_the_first(fake_pbf.pbf("2026-11-01T00:33:49Z"))
+        meta = self.extract()
+        self.assertEqual(self.dated("261107"), meta["url"])
+        self.assertEqual(GF_TIME, meta["timestamp"])
+        self.assertEqual(GF, self.pbf.read_bytes())
         self.assertIn("fonte parada", self.log)
 
     def test_first_source_a_few_days_late_is_still_used(self):

@@ -72,6 +72,22 @@ class StagesTest(unittest.TestCase):
     def test_outside_actions_the_notes_are_not_repeated(self):
         self.assertNotIn("::warning::", self.run_main(["os pesos partem da semente"]))
 
+    def test_the_reserve_source_of_the_extract_is_a_note(self):
+        """Com a reserva respondendo, a fonte principal podia sumir de vez sem ninguém ver: ficaria uma só."""
+        osm = {"path": "x", "timestamp": "2999-01-01T00:00:00Z", "failures": ["openstreetmap.fr: DownloadError: HTTP 404"]}
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(self.script.sources, "ibge_mesh"), \
+                mock.patch.object(self.script.weights_tables, "check", return_value=(None, [])), \
+                mock.patch.object(self.script.sources, "osm_extract", return_value=osm), \
+                mock.patch.object(self.script.builder, "build", side_effect=KeyboardInterrupt):
+            recorder = run_record.RunRecorder(Path(tmp), interval=3600)
+            try:
+                with self.assertRaises(KeyboardInterrupt):
+                    self.script._generate("osm", recorder)
+            finally:
+                recorder.save(Path(tmp) / "geracao.json", "teste")
+        self.assertEqual(["o extrato veio da reserva: openstreetmap.fr: DownloadError: HTTP 404"], recorder.notes)
+
     def test_mesh_comes_before_the_long_stages(self):
         """Uma malha que não serve tem de parar a geração em segundos, não depois do extrato e dos tiles (~25 min no
         Actions), como nas gerações agendadas de 2026-11-03 a 2026-11-08, quando a API do IBGE não respondia."""

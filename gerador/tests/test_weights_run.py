@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 GENERATOR_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(GENERATOR_DIR))
@@ -47,16 +48,19 @@ class FakePool:
         for code, _ in items:
             self.asked.append(code)
             outcome = Outcome(code, None if code in self.no_sample else (0.7, 0.3), 1024, 1000, 200, 1.5,
-                              center=(0.6, 0.4))
+                              reason=self.reasons.get(code, ""), center=(0.6, 0.4))
             out.append(outcome)
             if on_result:
                 on_result(outcome)
         return out
 
     no_sample = ()
+    reasons: dict = {}
 
     def measurer(self, deadline=None):
         return lambda *args: []
+
+    deaths = 0
 
 
 def no_valhalla(tiles_dir):
@@ -70,7 +74,7 @@ class RunTest(unittest.TestCase):
 
     def setUp(self):
         FakePool.instances = []
-        FakePool.no_sample = ()
+        FakePool.no_sample, FakePool.reasons, FakePool.deaths = (), {}, 0
         self.tmp = Path(tempfile.mkdtemp(prefix="andorinha-teste-"))
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.out = self.tmp / "saida"
@@ -176,6 +180,93 @@ class RunTest(unittest.TestCase):
         self.assertIn("o estado DF não entrou", log)
         self.assertEqual((self.out / municipalities.NEXT_STATE_WEIGHTS_FILE).read_text(encoding="utf-8"),
                          config.MOTORCYCLE_STATE_WEIGHTS_COPY.read_text(encoding="utf-8"))
+
+    def run_states(self, failures, clock=None, **plan):
+        """O estudo com estados que falham por combinação: {UF: a exceção}. Devolve o resultado e o log."""
+        def study(plan, state, *args):
+            if state in failures:
+                raise failures[state]
+            return Outcome(state, (0.5, 0.3))
+
+        with mock.patch.object(weights_run, "_study_state", study):
+            return self.run_plan(self.plan(batch=3, states=1, **plan), **({"clock": clock} if clock else {}))
+
+    def test_a_state_that_fails_gives_its_turn_to_the_next_oldest(self):
+        """A linha dele segue a mais velha: sem passar a vez, ele abriria a de toda semana, e nenhum outro estado seria
+        refeito."""
+        result, log = self.run_states({"AC": RuntimeError("sem pontos")})
+        self.assertEqual(["AC", "AL"], result.selected_states)
+        self.assertEqual({"AC": "RuntimeError: sem pontos"}, result.skipped_states)
+        self.assertEqual(["AL"], [o.key for o in result.states])
+        self.assertIn("no lugar dele, o estado AL", log)
+        manifest = json.loads((self.out / municipalities.NEXT_MANIFEST_FILE).read_text(encoding="utf-8"))
+        self.assertEqual({"selected": ["AC", "AL"], "updated": 1, "skipped": ["AC"]}, manifest["study"]["states"])
+
+    def test_a_state_without_a_single_complete_trip_is_a_failure_too(self):
+        """Sem peso, a linha dele não muda e ele continua o mais velho, igual a um que deu erro."""
+        with mock.patch.object(weights_run, "_study_state", lambda plan, state, *args: Outcome(
+                state, None if state == "AC" else (0.5, 0.3), reason="nenhuma viagem" if state == "AC" else "")):
+            result, _ = self.run_plan(self.plan(batch=3, states=1))
+        self.assertEqual({"AC": "RuntimeError: sem peso (nenhuma viagem)"}, result.skipped_states)
+        self.assertEqual(["AL"], [o.key for o in result.states])
+
+    def test_states_that_all_fail_do_not_go_through_the_whole_country(self):
+        result, _ = self.run_states({state: RuntimeError("malha estragada") for state in config.STATES})
+        self.assertEqual(1 + weights_run.SPARE_STATES, len(result.selected_states))
+        self.assertEqual([], result.states)
+
+    def test_a_state_chosen_by_hand_has_no_substitute(self):
+        result, _ = self.run_states({"DF": RuntimeError("sem pontos")}, only_states=["DF"])
+        self.assertEqual((["DF"], []), (result.selected_states, result.states))
+
+    def test_without_time_left_no_other_state_starts(self):
+        now = [0.0]
+
+        def clock():
+            return now[0]
+
+        def study(plan, state, *args):
+            now[0] += 3600
+            raise TimeoutError("o orçamento de tempo do estudo acabou")
+
+        with mock.patch.object(weights_run, "_study_state", study):
+            result, _ = self.run_plan(self.plan(batch=3, states=1, minutes=60), clock=clock)
+        self.assertEqual(["AC"], result.selected_states)
+
+    def summary(self):
+        return json.loads((self.out / weights_run.SUMMARY_FILE).read_text(encoding="utf-8"))
+
+    def test_what_failed_is_told_apart_from_a_municipality_without_sample(self):
+        codes = weights_tables.select_batch(municipalities.load_weights(self.mesh), self.mesh, 10)
+        FakePool.no_sample = tuple(codes[:2])
+        FakePool.reasons = {codes[0]: "sem pontos a até 150 m de uma via", codes[1]: "erro: RuntimeError: x"}
+        self.run_plan(self.plan())
+        self.assertEqual([f"município {codes[1]}: erro: RuntimeError: x"], self.summary()["problems"])
+
+    def test_a_state_that_failed_is_a_problem_even_with_a_substitute(self):
+        self.run_states({"AC": RuntimeError("sem pontos")})
+        self.assertEqual(["estado AC: RuntimeError: sem pontos"], self.summary()["problems"])
+
+    def test_a_dead_process_is_a_problem_even_if_no_unit_is_to_blame(self):
+        FakePool.deaths = 3
+        self.run_plan(self.plan())
+        [problem] = self.summary()["problems"]
+        self.assertIn("3", problem)
+
+    def test_a_study_where_everything_worked_has_no_problems(self):
+        self.run_states({})
+        self.assertEqual([], self.summary()["problems"])
+
+    def test_the_published_json_never_has_a_path_of_the_machine(self):
+        """O pesos_proximo.json é público: a pasta diria o usuário de quem rodou o estudo à mão."""
+        start = self.tmp / "partida"
+        start.mkdir()
+        texts = weights_tables.seed_tables(self.mesh, {municipalities.state_of(c) for c in self.mesh})[0]
+        (start / municipalities.WEIGHTS_FILE).write_text(texts.weights, encoding="utf-8", newline="\n")
+        (start / municipalities.STATE_WEIGHTS_FILE).write_text(texts.state_weights, encoding="utf-8", newline="\n")
+        self.run_plan(self.plan(tables_dir=start))
+        for name in (municipalities.NEXT_MANIFEST_FILE, weights_run.SUMMARY_FILE):
+            self.assertNotIn(str(self.tmp), (self.out / name).read_text(encoding="utf-8"), name)
 
     def test_start_tables_can_come_from_a_folder(self):
         start = self.tmp / "partida"
@@ -361,6 +452,31 @@ class CommandLineTest(unittest.TestCase):
         self.assertEqual((BUILD_ID, self.tmp / "w"), calls[0])
         self.assertEqual((self.tmp / "t", self.tmp / "tab", BUILD_ID), (calls[1].tiles_dir, calls[1].tables_dir,
                                                                         calls[1].build_id))
+
+    def test_the_study_of_a_release_says_so_in_the_published_json(self):
+        plans = []
+        with mock.patch.object(self.script.weights_run, "prepare_from_release",
+                               lambda tag, work: (self.tmp / "t", self.tmp / "tab", tag)), \
+                mock.patch.object(self.script.weights_run, "run",
+                                  lambda plan: plans.append(plan) or weights_run.Result(changed=True)):
+            self.run_main(["study", "--release", BUILD_ID, "--work", str(self.tmp / "w"), "--out", str(self.tmp / "o")])
+        self.assertEqual(f"a release {BUILD_ID}", plans[0].tables_from)
+
+    def write_summary(self, problems):
+        (self.tmp / weights_run.SUMMARY_FILE).write_text(json.dumps({"problems": problems}), encoding="utf-8")
+
+    def test_check_passes_a_study_without_problems(self):
+        self.write_summary([])
+        code, _ = self.run_main(["check", "--out", str(self.tmp)])
+        self.assertEqual(0, code)
+
+    def test_check_fails_and_lists_what_was_left_out(self):
+        """O resultado já subiu; é o vermelho do job que abre a issue."""
+        self.write_summary(["estado AC: RuntimeError: sem pontos", "município 5300108: erro: x"])
+        code, log = self.run_main(["check", "--out", str(self.tmp)])
+        self.assertEqual(1, code)
+        self.assertIn("::error::estado AC: RuntimeError: sem pontos", log)
+        self.assertIn("::error::município 5300108: erro: x", log)
 
     def test_upload_with_a_missing_result_exits_one_and_says_why(self):
         original = self.script.publishing.gh_real

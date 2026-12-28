@@ -1,13 +1,17 @@
 """O estudo dos pesos (andorinha/weights_study.py): a grade, o refino, a escolha com os desempates, o sorteio da amostra
 (igual ao dos estudos de 2026-11-14), o estudo de um município e de um estado com um roteador falso, e a parte paralela
-sem processos de verdade. Nada aqui precisa do Valhalla; o último teste, sim, e é pulado sem ele."""
+sem processos, menos quando um deles morre. Nada aqui precisa do Valhalla; o último teste, sim, e é pulado sem ele."""
+import contextlib
+import io
 import json
+import os
 import random
 import sys
 import tempfile
 import unittest
 from concurrent.futures import Future
 from pathlib import Path
+from unittest import mock
 
 GENERATOR_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(GENERATOR_DIR))
@@ -435,23 +439,6 @@ class PoolTest(unittest.TestCase):
         self.assertEqual([None, None], [r.weight for r in results])
         self.assertIn("ValueError: resposta estranha", results[0].reason)
 
-    def test_a_dead_process_stops_the_batch_and_keeps_what_finished(self):
-        from concurrent.futures.process import BrokenProcessPool
-        original = ws._municipality_task
-
-        def task(code, geometry):
-            if code.endswith("2"):
-                raise BrokenProcessPool("morreu")
-            return original(code, geometry)
-
-        ws._municipality_task = task
-        try:
-            results = self.pool.municipalities(self.items(8))
-        finally:
-            ws._municipality_task = original
-        self.assertLessEqual({r.key for r in results}, {"5300100", "5300101"})  # nada depois do que morreu
-        self.assertEqual(3, len(self.pool.executor.submitted))  # e nenhum município novo começou
-
     def test_measurer_joins_the_blocks_in_order(self):
         pairs = [((float(i), 0.0), (0.0, 0.0)) for i in range(60)]
         ws._actor_state["route"] = lambda o, d, c: (int(o[0]), 1)
@@ -465,6 +452,80 @@ class PoolTest(unittest.TestCase):
         ws._actor_state["route"] = lambda o, d, c: (int(o[0]), 1)
         rows = self.pool.measurer(chunk=10)(pairs, [(0.2, 0.2)], wanted, False)
         self.assertEqual([[(i, 1)] if i % 2 == 0 else [None] for i in range(30)], rows)
+
+
+def _no_actor(tiles_dir):
+    """No lugar de `_init_worker`: o processo não abre o Valhalla."""
+
+
+def _fragile_municipality(code, geometry):
+    """No lugar de `_municipality_task`: um município sem contorno derruba o processo."""
+    if geometry is None:
+        os._exit(1)
+    return ws.Outcome(code, (0.6, 0.4))
+
+
+def _fragile_measure(pairs, combos, wanted, stop):
+    """No lugar de `_measure_task`: uma viagem para lugar nenhum derruba o processo."""
+    if any(destination is None for _, destination in pairs):
+        os._exit(1)
+    return [[(1, 1)] * len(combos) for _ in pairs]
+
+
+class DeadProcessTest(unittest.TestCase):
+    """O Valhalla é C++: um tile que ele não aguenta não vira exceção, derruba o processo, e com ele o executor inteiro.
+    Aqui os processos são de verdade."""
+
+    def setUp(self):
+        for name, fake in (("_init_worker", _no_actor), ("_municipality_task", _fragile_municipality),
+                           ("_measure_task", _fragile_measure)):
+            patcher = mock.patch.object(ws, name, fake)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.log = io.StringIO()
+        quiet = contextlib.redirect_stdout(self.log)
+        quiet.__enter__()
+        self.addCleanup(quiet.__exit__, None, None, None)
+
+    def test_a_municipality_that_kills_the_process_does_not_stop_the_batch(self):
+        """O lote parava ali. Como quem derruba o processo continua com a linha mais velha, ele abriria o lote de toda
+        semana, e os pesos deixariam de ser refeitos com o job verde."""
+        codes = [str(5300100 + i) for i in range(12)]
+        seen = []
+        with ws.Pool(Path("sem-tiles"), 2) as pool:
+            results = pool.municipalities([(c, None if c == codes[2] else {}) for c in codes], on_result=seen.append)
+            deaths = pool.deaths
+        self.assertEqual(codes, sorted(r.key for r in results))
+        self.assertEqual(codes, sorted(s.key for s in seen))
+        [bad] = [r for r in results if r.weight is None]
+        self.assertEqual((codes[2], "erro: derruba o processo do estudo"), (bad.key, bad.reason))
+        self.assertEqual(2, deaths)  # uma com outros em andamento, outra sozinho, que é como se sabe qual foi
+
+    def test_the_batch_gives_up_when_everything_kills_the_process(self):
+        """Aí o defeito não é de um município, e trocar os processos até o fim do lote não leva a nada."""
+        with ws.Pool(Path("sem-tiles"), 2) as pool:
+            results = pool.municipalities([(str(5300100 + i), None) for i in range(200)])
+        self.assertEqual([None], sorted({r.weight for r in results}))
+        self.assertLess(len(results), 50)
+        self.assertIn("desistindo do lote", self.log.getvalue())
+
+    def test_a_state_that_kills_the_process_does_not_take_the_next_one_with_it(self):
+        with ws.Pool(Path("sem-tiles"), 2) as pool:
+            with self.assertRaises(RuntimeError):
+                pool.measurer()([((0.0, 0.0), None)] * 60, [(0.2, 0.2)], None, False)
+            rows = pool.measurer()([((0.0, 0.0), (1.0, 1.0))] * 60, [(0.2, 0.2)], None, False)
+        self.assertEqual([[(1, 1)]] * 60, rows)
+
+    def test_a_death_seen_only_when_handing_out_work_is_treated_the_same(self):
+        """Entre um resultado e a entrega do trabalho seguinte: aí quem levanta é o `submit`, não o resultado."""
+        with ws.Pool(Path("sem-tiles"), 2) as pool:
+            pool.executor.submit(ws._municipality_task, "5300100", None).exception()
+            results = pool.municipalities([(str(5300100 + i), {}) for i in range(8)])
+            self.assertEqual((8, 1), (len([r for r in results if r.weight]), pool.deaths))
+            pool.executor.submit(ws._municipality_task, "5300100", None).exception()
+            with self.assertRaises(RuntimeError):
+                pool.measurer()([((0.0, 0.0), (1.0, 1.0))], [(0.2, 0.2)], None, False)
+            self.assertEqual([[(1, 1)]], pool.measurer()([((0.0, 0.0), (1.0, 1.0))], [(0.2, 0.2)], None, False))
 
 
 class ActorTest(unittest.TestCase):

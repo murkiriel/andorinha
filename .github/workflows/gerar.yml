@@ -29,7 +29,8 @@
 #   sobe as tabelas novas (pesos_moto_*.proximo.csv e pesos_proximo.json) como assets extras da MESMA release, sem mexer
 #   no catalogo.json nem nos arquivos já publicados. A geração seguinte parte delas: os pesos refeitos chegam ao app
 #   uma geração depois. Falhar ou estourar o tempo aqui não muda nada do que foi publicado e não abre a issue "Geração
-#   falhando": o alert abre a "Estudo dos pesos falhando".
+#   falhando": o alert abre a "Estudo dos pesos falhando". Um município ou um estado que falha não segura os outros: o
+#   resto sobe, e o job reprova no fim, para o alert dizer.
 # - alert: só em execução agendada, depois dos outros (ver o job). Duas issues fixas: "Geração falhando" e "Estudo dos
 #   pesos falhando"; job cancelado conta como falha, porque é como termina o que passa do timeout-minutes. O que este
 #   workflow não vê de dentro (ele desligado ou sem disparar) é do vigia.yml.
@@ -228,6 +229,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python scripts/weights.py upload --tag "$TAG" --out pesos
+
+      # O que deu certo já subiu. O que falhou (um município que derruba o Valhalla, um estado que não entrou) reprova o job
+      # aqui: a linha dele segue a mais velha, então ele falharia toda semana, e com o job verde ninguém veria.
+      - name: Conferir o que ficou sem estudar
+        working-directory: gerador
+        run: python scripts/weights.py check --out pesos
 
       # Só diagnóstico (o estudo.json traz os segundos de cada município): nunca é necessário a nada.
       - name: Guardar o resultado e as medições

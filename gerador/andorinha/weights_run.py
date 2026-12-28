@@ -25,6 +25,7 @@ from .weights_study import Outcome
 
 SUMMARY_FILE = "estudo.json"
 MUNICIPALITY_SHARE = 0.7  # o lote dos municípios pára de começar municípios aos 70% do orçamento; o estado tem o resto
+SPARE_STATES = 2  # quantos estados mais tentar no lugar dos que falham
 
 
 @dataclass
@@ -34,6 +35,7 @@ class Plan:
     build_id: str
     out: Path
     tables_dir: Optional[Path] = None   # de onde vêm as tabelas de partida; sem ela, a semente do repositório
+    tables_from: str = "tabelas de uma pasta local"  # o que dizer dela no json publicado: nunca o caminho da máquina
     date: str = field(default_factory=lambda: datetime.now(timezone.utc).strftime("%Y-%m-%d"))
     workers: int = config.WEIGHTS_WORKERS
     batch: int = config.WEIGHTS_BATCH
@@ -53,6 +55,7 @@ class Result:
     selected_codes: List[str] = field(default_factory=list)
     selected_states: List[str] = field(default_factory=list)
     skipped_states: Dict[str, str] = field(default_factory=dict)
+    deaths: int = 0  # processos do estudo que morreram (o Valhalla caiu)
     changed: bool = False
     seconds: float = 0.0
 
@@ -70,16 +73,29 @@ def load_start_tables(plan: Plan, mesh: Dict[str, dict]):
         return weights_tables.seed_tables(mesh, states)
     texts = municipalities.TableTexts((plan.tables_dir / WEIGHTS_FILE).read_bytes().decode("utf-8"),
                                       (plan.tables_dir / STATE_WEIGHTS_FILE).read_bytes().decode("utf-8"),
-                                      str(plan.tables_dir))
+                                      plan.tables_from)
     weights, state_weights = weights_tables.check_tables(texts.weights, texts.state_weights, mesh, states)
     return texts, weights, state_weights
+
+
+def problems(result: Result) -> List[str]:
+    """O que ficou sem estudar por defeito, uma linha para cada: município com erro, estado que não entrou, processo que
+    morreu. Município sem amostra não é defeito (não há via a até 150 m de nenhum ponto sorteado), nem o que não deu tempo:
+    a rotação pega na geração seguinte. O resto do lote sobe do mesmo jeito; isto é para o job não passar calado
+    (`scripts/weights.py check`), porque uma unidade que falha não muda de linha e abre o lote de toda semana."""
+    out = [f"município {o.key}: {o.reason}" for o in result.municipalities
+           if o.weight is None and o.reason.startswith(weights_study.ERROR)]
+    out += [f"estado {state}: {reason}" for state, reason in result.skipped_states.items()]
+    if result.deaths:
+        out.append(f"{result.deaths} processo(s) do estudo morreram no meio (o Valhalla caiu, ou faltou memória)")
+    return out
 
 
 def run(plan: Plan, pool_factory: Optional[Callable] = None, actor_factory: Optional[Callable] = None,
         clock: Callable[[], float] = time.time) -> Result:
     """Faz o estudo do plano. Levanta weights_tables.TableError se a tabela de partida não serve. Um estado que não
-    termina no tempo, ou que falha, fica de fora e é dito em `skipped_states`; os municípios que terminaram valem
-    mesmo assim."""
+    termina no tempo, ou que falha, fica de fora e é dito em `skipped_states`; se é o da rotação e sobra tempo, o
+    seguinte entra no lugar dele. Os municípios que terminaram valem mesmo assim."""
     pool_factory = pool_factory or weights_study.Pool
     actor_factory = actor_factory or weights_study.open_actor
     started = clock()
@@ -89,8 +105,12 @@ def run(plan: Plan, pool_factory: Optional[Callable] = None, actor_factory: Opti
     result = Result()
     result.selected_codes = plan.only_codes if plan.only_codes is not None \
         else weights_tables.select_batch(weights, mesh, plan.batch)
-    result.selected_states = plan.only_states if plan.only_states is not None \
-        else weights_tables.select_states(state_weights, all_states, plan.states)
+    spare: List[str] = []
+    if plan.only_states is not None:
+        result.selected_states = plan.only_states
+    elif plan.states > 0:
+        oldest = weights_tables.select_states(state_weights, all_states, plan.states + SPARE_STATES)
+        result.selected_states, spare = oldest[:plan.states], oldest[plan.states:]
     unknown = [c for c in result.selected_codes if c not in mesh] + \
               [s for s in result.selected_states if s not in all_states]
     if unknown:
@@ -113,14 +133,24 @@ def run(plan: Plan, pool_factory: Optional[Callable] = None, actor_factory: Opti
 
             result.municipalities = pool.municipalities(todo, municipality_deadline, on_result)
             if len(result.municipalities) < len(todo):
-                print(f"[pesos] AVISO: o orçamento de tempo acabou com {len(result.municipalities)} de {len(todo)} "
-                      "municípios; o resto fica para a geração seguinte")
-        for state in result.selected_states:
+                print(f"[pesos] AVISO: {len(result.municipalities)} de {len(todo)} municípios nesta geração; o resto "
+                      "fica para a seguinte")
+        queue = list(result.selected_states)
+        while queue:
+            state = queue.pop(0)
             try:
-                result.states.append(_study_state(plan, state, pool, actor_factory, deadline))
+                outcome = _study_state(plan, state, pool, actor_factory, deadline)
+                if outcome.weight is None:
+                    raise RuntimeError(f"sem peso ({outcome.reason})")
+                result.states.append(outcome)
             except (TimeoutError, RuntimeError) as e:
                 result.skipped_states[state] = f"{e.__class__.__name__}: {e}"
                 print(f"[pesos] AVISO: o estado {state} não entrou nesta geração ({result.skipped_states[state]})")
+                if spare and clock() < deadline:
+                    print(f"[pesos] no lugar dele, o estado {spare[0]}")
+                    result.selected_states.append(spare[0])
+                    queue.append(spare.pop(0))
+        result.deaths = pool.deaths
 
     new_weights, updated = weights_tables.merge(weights, result.municipalities, plan.build_id, config.VALHALLA_VERSION,
                                                 plan.date)
@@ -188,6 +218,7 @@ def write_summary(plan: Plan, result: Result, origin: str, updated: int, state_u
                            "results": [item(o) for o in sorted(result.municipalities, key=lambda o: o.key)]},
         "states": {"selected": result.selected_states, "updated": state_updated,
                    "skipped": result.skipped_states, "results": [item(o) for o in result.states]},
+        "problems": problems(result),
     }
     (plan.out / SUMMARY_FILE).write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 

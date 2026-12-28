@@ -60,6 +60,8 @@ STATE_ATTEMPTS = 2_000_000                   # sorteios de um estado antes de de
 MUNICIPALITY_SEED = 20261120                 # as mesmas sementes dos estudos de 2026-11-14, para reproduzir os pontos
 STATE_SEED = 20261124
 ROUTE_CACHE_BYTES = 300_000_000              # cache de tiles de cada processo (o padrão do Valhalla é maior)
+MAX_DEATHS = 10                              # processos que podem morrer num lote; cada município culpado custa dois
+ERROR = "erro: "                             # como começa o `reason` de uma unidade que falhou, e não de uma sem amostra
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -426,13 +428,28 @@ def _chunks(items: Sequence, size: int) -> Iterator[Tuple[int, Sequence]]:
         yield start, items[start:start + size]
 
 
+Item = Tuple[str, dict]  # (código do município, contorno)
+
+
 class Pool:
-    """Os processos do estudo. Cada um abre o `Actor` uma vez (a inicialização lê o cache de tiles) e fica com ele."""
+    """Os processos do estudo. Cada um abre o `Actor` uma vez (a inicialização lê o cache de tiles) e fica com ele.
+
+    O Valhalla é C++: um tile que ele não aguenta não vira exceção, derruba o processo, e com ele o executor inteiro e
+    tudo o que estava em andamento. `deaths` conta as vezes; depois de cada uma, processos novos."""
 
     def __init__(self, tiles_dir: Path, workers: int) -> None:
+        self.tiles_dir = tiles_dir
         self.workers = max(1, workers)
-        self.executor = ProcessPoolExecutor(max_workers=self.workers, initializer=_init_worker,
-                                            initargs=(str(tiles_dir),))
+        self.deaths = 0
+        self.executor = self._new_executor()
+
+    def _new_executor(self) -> ProcessPoolExecutor:
+        return ProcessPoolExecutor(max_workers=self.workers, initializer=_init_worker, initargs=(str(self.tiles_dir),))
+
+    def _restart(self) -> None:
+        self.deaths += 1
+        self.executor.shutdown(wait=True, cancel_futures=True)  # os velhos já estão sendo mortos: solta a memória deles
+        self.executor = self._new_executor()
 
     def __enter__(self) -> "Pool":
         return self
@@ -440,52 +457,71 @@ class Pool:
     def __exit__(self, *exc) -> None:
         self.executor.shutdown(wait=True, cancel_futures=True)
 
-    def municipalities(self, items: Iterable[Tuple[str, dict]], deadline: Optional[float] = None,
+    def municipalities(self, items: Iterable[Item], deadline: Optional[float] = None,
                        on_result: Optional[Callable[[Outcome], None]] = None) -> List[Outcome]:
         """Estuda os municípios `(código, contorno)` em ordem, no máximo `workers` ao mesmo tempo mais um de folga. Não
         começa mais nenhum depois de `deadline` (relógio de `time.time()`); os que já começaram terminam. Devolve os
         resultados na ordem em que chegaram. Um município que dá erro vira um resultado sem peso, com o erro em
-        `reason`; se um processo morre (o Valhalla caiu), o lote pára ali e devolve o que já terminou."""
-        pending = iter(items)
-        running: Dict[Future, str] = {}
+        `reason`. Se um processo morre, os que estavam em andamento voltam um de cada vez: quem morre sozinho é o
+        culpado, vira um resultado com erro, e o lote segue. Depois de MAX_DEATHS mortes o defeito não é de um município, e
+        o lote pára com o que tem."""
+        queue = iter(items)
         results: List[Outcome] = []
-        stopped = False
+
+        def settle(outcome: Outcome) -> None:
+            results.append(outcome)
+            if on_result:
+                on_result(outcome)
+
+        while lost := self._study(queue, self.workers + 1, deadline, settle):
+            print(f"[pesos] AVISO: um processo do estudo morreu com {', '.join(code for code, _ in lost)} em andamento; "
+                  "agora um de cada vez", flush=True)
+            for item in lost:
+                if self._study(iter([item]), 1, deadline, settle):
+                    print(f"[pesos] AVISO: {item[0]} derruba o processo do estudo", flush=True)
+                    settle(Outcome(item[0], None, reason=f"{ERROR}derruba o processo do estudo"))
+            if self.deaths >= MAX_DEATHS:
+                print(f"[pesos] AVISO: {self.deaths} processos do estudo morreram; desistindo do lote", flush=True)
+                break
+        return results
+
+    def _study(self, items: Iterator[Item], at_once: int, deadline: Optional[float],
+               settle: Callable[[Outcome], None]) -> List[Item]:
+        """Estuda `items`, `at_once` de cada vez, até acabarem ou dar a hora, e passa cada resultado a `settle`. Se um
+        processo morre, troca todos e devolve os municípios que estavam em andamento; senão, uma lista vazia."""
+        running: Dict[Future, Item] = {}
         while True:
-            while not stopped and len(running) < self.workers + 1:
-                if deadline is not None and time.time() >= deadline:
-                    stopped = True
+            while len(running) < at_once and not (deadline is not None and time.time() >= deadline):
+                item = next(items, None)
+                if item is None:
                     break
-                nxt = next(pending, None)
-                if nxt is None:
-                    stopped = True
-                    break
-                running[self.executor.submit(_municipality_task, *nxt)] = nxt[0]
+                try:
+                    running[self.executor.submit(_municipality_task, *item)] = item
+                except BrokenProcessPool:  # morreu depois do último `wait`
+                    self._restart()
+                    return [*running.values(), item]
             if not running:
-                return results
-            done, _ = wait(set(running), return_when=FIRST_COMPLETED)
-            for future in done:
-                code = running.pop(future)
+                return []
+            broken = False
+            for future in wait(running, return_when=FIRST_COMPLETED).done:
                 try:
                     outcome = future.result()
                 except BrokenProcessPool:
-                    print(f"[pesos] AVISO: um processo do estudo morreu em {code}; o lote pára aqui", flush=True)
-                    return results
+                    broken = True
+                    continue
                 except Exception as e:  # noqa: BLE001 - um município com erro não derruba o lote
-                    outcome = Outcome(code, None, reason=f"erro: {e.__class__.__name__}: {e}")
-                results.append(outcome)
-                if on_result:
-                    on_result(outcome)
+                    outcome = Outcome(running[future][0], None, reason=f"{ERROR}{e.__class__.__name__}: {e}")
+                del running[future]
+                settle(outcome)
+            if broken:
+                self._restart()
+                return list(running.values())
 
     def measurer(self, chunk: int = 25, deadline: Optional[float] = None) -> Callable[..., List[Row]]:
         """A `measure_fn` do estudo do estado: reparte as viagens em blocos de `chunk` entre os processos e junta as
         linhas na ordem. Passando de `deadline` (relógio de `time.time()`), cancela o que falta e levanta
-        TimeoutError."""
-        def run(pairs: Sequence[Pair], combos: Sequence[Combo], wanted: Optional[Sequence[bool]],
-                stop: bool) -> List[Row]:
-            blocks: List[Future] = [
-                self.executor.submit(_measure_task, list(block), list(combos),
-                                     None if wanted is None else list(wanted[start:start + len(block)]), stop)
-                for start, block in _chunks(pairs, chunk)]
+        TimeoutError; se um processo morre, levanta BrokenProcessPool."""
+        def collect(blocks: Sequence[Future]) -> List[Row]:
             rows: List[Row] = []
             for future in blocks:
                 while True:
@@ -498,4 +534,15 @@ class Pool:
                                 other.cancel()
                             raise TimeoutError("o orçamento de tempo do estudo acabou") from None
             return rows
+
+        def run(pairs: Sequence[Pair], combos: Sequence[Combo], wanted: Optional[Sequence[bool]],
+                stop: bool) -> List[Row]:
+            try:
+                return collect([
+                    self.executor.submit(_measure_task, list(block), list(combos),
+                                         None if wanted is None else list(wanted[start:start + len(block)]), stop)
+                    for start, block in _chunks(pairs, chunk)])
+            except BrokenProcessPool:  # este estado fica de fora, mas o seguinte precisa dos processos
+                self._restart()
+                raise
         return run

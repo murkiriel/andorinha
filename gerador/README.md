@@ -34,6 +34,7 @@ python scripts/due.py                # está na hora de gerar de novo? (só resp
 python scripts/watch.py --run-url -  # o que o vigia faz todo dia: mexe nas issues do repositório (precisa do gh)
 python scripts/weights.py study --release <build_id> --out data/pesos  # o lote de pesos da semana, sobre uma release publicada (demora horas)
 python scripts/weights.py upload --tag <build_id> --out data/pesos     # sobe o resultado como assets extras da mesma release
+python scripts/weights.py check --out data/pesos                       # diz o que o estudo não conseguiu estudar
 python scripts/routes.py measure     # mede as rotas de referência nos tiles de data/build/ e compara
 python scripts/routes.py compare     # compara as da release publicada (não precisa dos tiles nem do Valhalla)
 python -m unittest discover -s tests -t .
@@ -59,7 +60,8 @@ lógica fica em `andorinha/alert.py`). Duas são do job `alert` do `gerar`, que 
 (`scripts/alert.py`):
 - **"Geração falhando"**: o `interval` ou o `generate` falhou. Cada nova falha comenta, com o link da execução; fecha na
   primeira geração que publicar.
-- **"Estudo dos pesos falhando"**: o `weights` falhou. Os pesos pararam de se renovar, mas nada do que foi publicado muda.
+- **"Estudo dos pesos falhando"**: o `weights` falhou, no todo ou em alguma unidade (um município que derruba o Valhalla, um
+  estado que não entrou; o resto do lote sobe). Nada do que foi publicado muda.
 
 As outras duas dependem só do que está publicado e são de outro workflow, o `vigia` (`.github/workflows/vigia.yml`,
 `scripts/watch.py`), todo dia às 18:53 de Brasília. Fica separado porque um aviso dentro do `gerar` cala junto quando ele
@@ -106,7 +108,7 @@ novo, somar o download de 2,3 GB (25 min numa conexão de ~1,5 MB/s).
 | tiles | `andorinha/builder.py` | Roda `valhalla_build_admins` e `valhalla_build_tiles` do pyvalhalla, com 8 threads (config e executáveis vêm do `engine.py`), com o banco de fusos só do Brasil de `andorinha/timezones.py` (desde 2026-10-05; o zip da release fixada do timezone-boundary-builder é conferido pelo sha256 de `config.py` e recusado se não bater; precisa do SpatiaLite, `mod_spatialite`) |
 | packages | `andorinha/packing.py` | Divide os tiles em base (nível 0) e um pacote por UF (níveis 1 e 2), pela malha do IBGE, e grava os `.tar.zst` (zstd 19; até 2026-10-05, `.tar.gz`), um processo por pacote. Ver [Vários pacotes ao mesmo tempo](#vários-pacotes-ao-mesmo-tempo) |
 | packages | `andorinha/municipalities.py` | Grava o arquivo de apoio de cada UF, `andorinha-municipios-<UF>.geojson.zst`: o contorno de cada município (malha municipal do IBGE), o peso do perfil de moto dele e, no cabeçalho, o peso do estado, e grava ao lado as duas tabelas de pesos de que partiu. O estudo dos pesos não roda aqui, e sim no job `weights`, depois; ver [Pesos da moto por município](#pesos-da-moto-por-município) |
-| weights (job à parte, depois da publicação) | `andorinha/weights_study.py`, `andorinha/weights_run.py`, `andorinha/weights_tables.py`, `scripts/weights.py` | `study`: baixa a release recém-publicada, escolhe o lote da semana (600 municípios e 1 estado de linha mais velha), refaz os pesos com o Valhalla (4 processos no Actions) e grava as tabelas `.proximo` e o `pesos_proximo.json`. `upload`: sobe esses três arquivos na mesma release, sem mexer em mais nada dela |
+| weights (job à parte, depois da publicação) | `andorinha/weights_study.py`, `andorinha/weights_run.py`, `andorinha/weights_tables.py`, `scripts/weights.py` | `study`: baixa a release recém-publicada, escolhe o lote da semana (600 municípios e 1 estado de linha mais velha), refaz os pesos com o Valhalla (4 processos no Actions) e grava as tabelas `.proximo` e o `pesos_proximo.json`. `upload`: sobe esses três arquivos na mesma release, sem mexer em mais nada dela. `check`: reprova o job se alguma unidade falhou |
 | validate | `andorinha/validation.py` | 33 rotas, cada uma só com a base e as UFs dela instaladas, comparadas com a rota do Brasil inteiro. O foco é a moto, com 30: uma dentro de cada UF (capital -> cidade de 25 a 140 km), duas entre UFs vizinhas e Porto Alegre -> Fortaleza só com os pacotes das pontas. Carro, bicicleta e a pé têm uma rota curta cada, dentro de uma UF. Leva ~1 min |
 | validate | `andorinha/reference_routes.py` | 41 pares fixos, nos dois sentidos, medidos no Brasil inteiro e comparados com os valores de referência e com os da geração publicada: avisa o que mudou e para no que é quebra. Leva ~5 s. Ver [Rotas de referência](#rotas-de-referência) |
 | catalog | `andorinha/catalog.py` | Monta o `catalogo.json` com tamanho, sha256, bbox e contagem de tiles de cada pacote, e os arquivos de apoio dos municípios (chave `municipalities`), com a geração dos tiles de que vieram os pesos de cada UF |
@@ -292,9 +294,16 @@ geração, então cada geração refaz um lote.
 - **Orçamento de tempo.** `ANDORINHA_WEIGHTS_MINUTES` (300 no workflow, para um job de 350 min): aos 70% o lote dos
   municípios pára de começar municípios novos (os que já começaram terminam) e o estado tem o resto. O que não deu tempo
   fica para a geração seguinte, porque a rotação pega os de linha mais velha. Um estado que não termina no tempo, ou
-  falha, não entra (a linha dele não muda).
-- **Resiliência.** Município que dá erro vira "sem peso" e a linha antiga fica; processo que morre (o Valhalla caiu)
-  encerra o lote e guarda o que já terminou; nada refeito = o `study` sai com 1 e não grava tabela.
+  falha, não entra (a linha dele não muda); se sobra tempo, o seguinte entra no lugar dele, no máximo dois.
+- **Resiliência.** Município que dá erro vira "sem peso" e a linha antiga fica. O Valhalla é C++: um tile que ele não
+  aguenta não vira erro, derruba o processo e, com ele, os outros que estavam em andamento. O estudo abre processos novos,
+  refaz esses um de cada vez, o que mostra qual foi, e segue com o lote; depois de 10 mortes, desiste do resto. Nada
+  refeito = o `study` sai com 1 e não grava tabela.
+- **O que falha aparece** (desde 2026-12-28). A linha de quem falha continua a mais velha, então ele volta no lote de toda
+  semana. Antes, um município que derrubasse o Valhalla parava o lote ali toda vez, um estado que falhasse segurava a vez
+  dos outros 26, e o job saía verde. Agora o resto sobe, e o passo seguinte (`python scripts/weights.py check --out pesos`)
+  reprova o job e diz quem falhou e por quê: é o que abre a issue. Município sem amostra e lote que não coube no tempo não
+  são falha.
 
 ### A conferência que substitui a trava de sha256
 

@@ -11,9 +11,9 @@ certo, comenta e fecha, se estiver aberta; não houve o que conferir, não faz n
 O job `alert` do workflow gerar chama scripts/alert.py no fim de toda execução agendada:
 - "Geração falhando": o interval ou o generate falhou ou foi cancelado (passar do tempo); passou quando o generate
   gerou e publicou.
-- "Estudo dos pesos falhando": o job weights falhou ou passou do tempo (ele roda depois da publicação, e falhar não muda
-  nada do que foi publicado, mas os pesos pararam de se renovar sem ninguém ver); passou quando o weights passou; pulado
-  não conta.
+- "Estudo dos pesos falhando": o job weights falhou, no todo ou em alguma unidade, ou passou do tempo (ele roda depois
+  da publicação, e falhar não muda nada do que foi publicado, mas os pesos deixariam de se renovar sem ninguém ver);
+  passou quando o weights passou; pulado não conta.
 
 O workflow vigia, separado, chama scripts/watch.py uma vez por dia, para o que depende só do que está publicado:
 - "Publicação parada": a geração publicada (`built_at` do catalogo.json) tem mais de `STALE_DAYS` dias. Pega o silêncio,
@@ -90,9 +90,12 @@ GENERATION = Notice(
 WEIGHTS = Notice(
     "Estudo dos pesos falhando",
     "O estudo dos pesos de {when} falhou: {run_url}\n\n"
-    "A geração e a release publicadas não mudam, mas os pesos da moto pararam de ser refeitos: a geração seguinte "
-    "parte das tabelas da última vez que o estudo deu certo. Cada nova falha comenta aqui, e esta issue fecha sozinha "
-    "na primeira vez que o estudo passar.",
+    "A geração e a release publicadas não mudam. O passo que reprovou diz o que houve:\n\n"
+    "- \"Conferir o que ficou sem estudar\": o resto do lote subiu, e o log diz qual município ou estado falhou e por "
+    "quê. Ele fica com o peso velho até deixar de falhar.\n"
+    "- Qualquer outro: o lote desta semana se perdeu, e a geração seguinte parte das tabelas da última vez que o "
+    "estudo deu certo.\n\n"
+    "Cada nova falha comenta aqui, e esta issue fecha sozinha na primeira vez que o estudo passar.",
     "Falhou de novo em {when}: {run_url}",
     "O estudo dos pesos de {when} passou: {run_url}")
 

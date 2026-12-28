@@ -311,6 +311,15 @@ class WeightsStudyJobTest(unittest.TestCase):
         step = upload[:upload.index("\n\n")]
         self.assertNotIn("always()", step)
 
+    def test_what_the_study_left_out_fails_the_job_after_the_upload(self):
+        """Um município ou um estado que falha não tira o resto da release, mas também não pode passar com o job verde:
+        ele falharia de novo toda semana, sem ninguém ver."""
+        commands = self.commands(self.weights)
+        self.assertIn("scripts/weights.py check --out pesos", commands)
+        self.assertLess(commands.index("scripts/weights.py upload"), commands.index("scripts/weights.py check"))
+        step = self.weights[self.weights.rindex("- name:", 0, self.weights.index("scripts/weights.py check")):]
+        self.assertNotIn("continue-on-error", step[:step.index("\n\n")])
+
     def test_a_manual_run_can_ask_for_a_test_batch(self):
         self.assertRegex(self.text, r'(?s)weights_batch:\n.*?type: string\n\s+default: ""\n')
         self.assertIn("ANDORINHA_WEIGHTS_BATCH: ${{ inputs.weights_batch }}", self.weights)
